@@ -1,0 +1,64 @@
+#pragma kernel Bake
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+#include "CloudNoise.hlsl"
+
+RWTexture3D<float4> Result;
+
+float3 RepeatNoiseCell(float3 cell, float period)
+{
+    return cell - floor(cell / period) * period;
+}
+
+float PeriodicPerlin(float3 position, float period)
+{
+    float3 cell = floor(position);
+    float3 offset = frac(position);
+    float3 fade = offset * offset * offset * (offset * (offset * 6.0 - 15.0) + 10.0);
+    float value = 0.0;
+    [unroll]
+    for (int corner = 0; corner < 8; corner++)
+    {
+        float3 vertex = float3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1);
+        float3 gradient = HashCell(RepeatNoiseCell(cell + vertex, period)) * 2.0 - 1.0;
+        float3 weight = lerp(1.0 - fade, fade, vertex);
+        value += weight.x * weight.y * weight.z * dot(gradient, offset - vertex);
+    }
+    return saturate(0.5 + value);
+}
+
+float InversePeriodicWorley(float3 position, float period)
+{
+    float3 cell = floor(position);
+    float3 offset = frac(position);
+    float nearestSquared = 3.0;
+    [loop]
+    for (int index = 0; index < 27; index++)
+    {
+        float3 neighbor = float3(index % 3, (index / 3) % 3, index / 9) - 1.0;
+        float3 feature = HashCell(RepeatNoiseCell(cell + neighbor, period));
+        float3 delta = neighbor + feature - offset;
+        nearestSquared = min(nearestSquared, dot(delta, delta));
+    }
+    return 1.0 - saturate(sqrt(nearestSquared));
+}
+
+[numthreads(8, 8, 8)]
+void Bake(uint3 id : SV_DispatchThreadID)
+{
+    uint width, height, depth;
+    Result.GetDimensions(width, height, depth);
+    if (any(id >= uint3(width, height, depth)))
+        return;
+    float3 uv = (float3(id) + 0.5) / float3(width, height, depth);
+    float perlin = (PeriodicPerlin(uv * 4.0, 4.0) * 0.5
+        + PeriodicPerlin(uv * 8.0, 8.0) * 0.25
+        + PeriodicPerlin(uv * 16.0, 16.0) * 0.125) / 0.875;
+    float worley4 = InversePeriodicWorley(uv * 4.0, 4.0);
+    float worley8 = InversePeriodicWorley(uv * 8.0, 8.0);
+    float worley16 = InversePeriodicWorley(uv * 16.0, 16.0);
+    float worley32 = InversePeriodicWorley(uv * 32.0, 32.0);
+    float lowWorley = worley4 * 0.625 + worley8 * 0.25 + worley16 * 0.125;
+    float lowerBound = -(1.0 - lowWorley);
+    float perlinWorley = saturate((perlin - lowerBound) / (1.0 - lowerBound));
+    Result[id] = float4(perlinWorley, worley8, worley16, worley32);
+}

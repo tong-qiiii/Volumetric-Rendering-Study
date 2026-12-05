@@ -172,3 +172,4 @@ LightingData.asset     binary
 
 # Cached volume texture (large generated asset)
 Assets/SunsetSea/CumulusDensity.asset lfs
+Assets/SunsetSea/NubisNoise.asset lfs

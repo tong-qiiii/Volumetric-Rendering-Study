@@ -1,0 +1,23 @@
+{
+  "cloudOffImagesIdentical": true,
+  "foregroundDeck": {
+    "ignoreDepthVsCloudOffChangedPixels": 32041,
+    "normalVsCloudOffChangedPixels": 0,
+    "rectangle": [
+      200,
+      590,
+      800,
+      65
+    ]
+  },
+  "mountainRidge": {
+    "ignoreDepthVsCloudOffChangedPixels": 636,
+    "normalVsCloudOffChangedPixels": 0,
+    "rectangle": [
+      1200,
+      500,
+      30,
+      40
+    ]
+  }
+}

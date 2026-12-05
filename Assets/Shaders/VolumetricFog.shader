@@ -17,6 +17,8 @@ Shader "Custom/VolumetricFog"
         [ToggleUI] _UseBakedDensity ("Use Cached 3D Density", Float) = 0
         [NoScaleOffset] _CumulusDensityTex ("Cached Cumulus Density", 3D) = "" {}
         [ToggleUI] _CumulusMode ("Rounded Cumulus Volumes", Float) = 0
+        [ToggleUI] _NubisShape ("Layered Perlin-Worley Cumulus", Float) = 0
+        [NoScaleOffset] _NubisNoiseTex ("Perlin-Worley Shape and Detail", 3D) = "" {}
         _CloudBillow ("Billowing Shape", Range(0, 1)) = 0
         [ToggleUI] _UseWeatherMap ("Use Weather Map", Float) = 0
         [NoScaleOffset] _WeatherMap ("Weather Map (R Coverage, G Top Height, B Base Height)", 2D) = "black" {}
@@ -85,6 +87,8 @@ Shader "Custom/VolumetricFog"
 
             TEXTURE3D(_CumulusDensityTex);
             SAMPLER(sampler_CumulusDensityTex);
+            TEXTURE3D(_NubisNoiseTex);
+            SAMPLER(sampler_NubisNoiseTex);
             TEXTURE2D(_WeatherMap);
             SAMPLER(sampler_WeatherMap);
 
@@ -103,6 +107,7 @@ Shader "Custom/VolumetricFog"
                 float _Erosion;
                 float _CloudBillow;
                 float _CumulusMode;
+                float _NubisShape;
                 float _UseBakedDensity;
                 float _UseWeatherMap;
                 float4 _WindDirection;
@@ -181,13 +186,19 @@ Shader "Custom/VolumetricFog"
             }
 
             #include "CumulusDensity.hlsl"
+            #include "NubisCloudDensity.hlsl"
 
             float SampleDensity(float3 positionOS, float3 windOffset, bool sampleDetail)
             {
                 if (_Coverage <= 0.0)
                     return 0.0;
 
-                if (_CumulusMode > 0.5) return CumulusDensity(positionOS,windOffset);
+                if (_CumulusMode > 0.5)
+                {
+                    if (_NubisShape > 0.5)
+                        return NubisCloudDensity(positionOS, windOffset);
+                    return CumulusDensity(positionOS, windOffset);
+                }
 
                 if (_ForestFog > 0.5)
                 {
