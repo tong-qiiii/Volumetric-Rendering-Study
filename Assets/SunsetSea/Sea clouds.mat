@@ -42,6 +42,7 @@ Material:
     - _CloudBase: 0.06
     - _CloudBillow: 0.7
     - _CloudBounce: 0.4
+    - _CloudLightingMode: 2
     - _CloudTop: 0.9
     - _Coverage: 1
     - _CumulusMode: 1
@@ -52,11 +53,16 @@ Material:
     - _ForestFog: 0
     - _LightExtinction: 1
     - _LightSteps: 8
+    - _MSContribution: 0.45
+    - _MSExtinction: 0.6
+    - _MSPhase: 0.45
+    - _MieDiameter: 10
     - _NoiseScale: 7
     - _NoiseSpeed: 0.003
     - _NoiseThreshold: 0.33
     - _NubisShape: 1
     - _PhaseBlend: 0.25
+    - _ScatteringAlbedo: 1
     - _SceneShadows: 0
     - _SecondaryAnisotropy: -0.2
     - _SkyFillStrength: 0.38

@@ -72,6 +72,7 @@ public static class SunsetSeaBuilder
         var sky=AssetDatabase.LoadAssetAtPath<Material>(Root+"Sunset sky.mat");if(!sky){sky=new Material(Shader.Find("Custom/SunsetSeaSky"));AssetDatabase.CreateAsset(sky,Root+"Sunset sky.mat");}sky.shader=Shader.Find("Custom/SunsetSeaSky");sky.SetFloat("_SunSize",.045f);sky.SetFloat("_AtmosphereThickness",1.1f);
         RenderSettings.skybox=sky;RenderSettings.sun=light;RenderSettings.fog=false;RenderSettings.ambientMode=AmbientMode.Flat;
         var lighting=new GameObject("Sunset stages").AddComponent<SunsetSeaLighting>();lighting.sun=light;lighting.clouds=volume.GetComponent<Renderer>();lighting.sky=sky;lighting.SetPhase(1);EditorUtility.SetDirty(sky);EditorUtility.SetDirty(cloud);
+        if(cloud.HasProperty("_CloudLightingMode") && cloud.GetFloat("_CloudLightingMode")>.5f)SunsetCloudDisplay.Apply(scene);
         AssetDatabase.SaveAssets();if(previous.path==Path)EditorSceneManager.CloseScene(previous,true);EditorSceneManager.SaveScene(scene,Path);
         CheckWalking();Capture();SceneManager.SetActiveScene(scene);lighting.SetPhase(1);RenderSettings.skybox=sky;EditorSceneManager.SaveScene(scene,Path);
         if(previous.IsValid()&&previous.isLoaded&&!previous.isDirty)EditorSceneManager.CloseScene(previous,true);
@@ -102,7 +103,7 @@ public static class SunsetSeaBuilder
     {
         Capture(null);
     }
-    public static void Capture(Action<Material> configureMaterial, Action<Transform> configureVolume = null)
+    public static void Capture(Action<Material> configureMaterial, Action<Transform> configureVolume = null, Action<SunsetSeaLighting,int> configureLighting = null)
     {
         var originalSky=RenderSettings.skybox;var originalAmbient=RenderSettings.ambientLight;
         Directory.CreateDirectory(Output);var scene=EditorSceneManager.OpenPreviewScene(Path);
@@ -113,16 +114,53 @@ public static class SunsetSeaBuilder
         configureVolume?.Invoke(lighting.clouds.transform);
         bool async=ShaderUtil.allowAsyncCompilation;ShaderUtil.allowAsyncCompilation=false;
         try{
-            for(int i=0;i<3;i++){lighting.SetPhase(i);Render(camera,new[]{"01-before","02-sunset","03-after"}[i]);}
-            lighting.SetPhase(1);mat.EnableKeyword("FOG_VALIDATE_IGNORE_DEPTH");Render(camera,"04-depth-disabled");mat.DisableKeyword("FOG_VALIDATE_IGNORE_DEPTH");lighting.clouds.enabled=false;Render(camera,"05-cloud-off");
+            File.WriteAllText(Output+"display-verification.txt", "");
+            for(int i=0;i<3;i++){lighting.SetPhase(i);configureLighting?.Invoke(lighting,i);Render(camera,new[]{"01-before","02-sunset","03-after"}[i]);}
+            lighting.SetPhase(1);configureLighting?.Invoke(lighting,1);mat.EnableKeyword("FOG_VALIDATE_IGNORE_DEPTH");Render(camera,"04-depth-disabled");mat.DisableKeyword("FOG_VALIDATE_IGNORE_DEPTH");lighting.clouds.enabled=false;Render(camera,"05-cloud-off");
             if(ShaderUtil.ShaderHasError(mat.shader))throw new Exception("Cloud shader compilation failed");
-            File.WriteAllText(Output+"verification.txt","Unity "+Application.unityVersion+" / "+SystemInfo.graphicsDeviceName+"\n1280x720 fixed camera (0,39.2,-4), pitch 8, frozen noise. Sun elevations 20,4,-6. Shader supported: "+mat.shader.isSupported);
+            File.WriteAllText(Output+"verification.txt","Unity "+Application.unityVersion+" / "+SystemInfo.graphicsDeviceName+"\n1280x720 fixed camera (0,39.2,-4), pitch 8, frozen noise. "+(configureLighting==null?"Sun elevations 20,4,-6.":"Custom lighting override; see study conditions.")+" Shader supported: "+mat.shader.isSupported);
         }finally{ShaderUtil.allowAsyncCompilation=async;UnityEngine.Object.DestroyImmediate(mat);UnityEngine.Object.DestroyImmediate(sky);EditorSceneManager.ClosePreviewScene(scene);RenderSettings.skybox=originalSky;RenderSettings.ambientLight=originalAmbient;}
     }
     static void Render(Camera camera,string name)
     {
-        var target=RenderTexture.GetTemporary(1280,720,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);var old=RenderTexture.active;var texture=new Texture2D(1280,720,TextureFormat.RGB24,false);
-        try{RenderPipeline.SubmitRenderRequest(camera,new UniversalRenderPipeline.SingleCameraRequest{destination=target});RenderTexture.active=target;texture.ReadPixels(new Rect(0,0,1280,720),0,0);texture.Apply();File.WriteAllBytes(Output+name+".png",texture.EncodeToPNG());}
-        finally{RenderTexture.active=old;RenderTexture.ReleaseTemporary(target);UnityEngine.Object.DestroyImmediate(texture);}
+        // Render requests inherit the destination format in this URP version.
+        // A float target retains light above 1 until the shared tone mapper runs.
+        var target=RenderTexture.GetTemporary(1280,720,24,RenderTextureFormat.ARGBHalf,RenderTextureReadWrite.Linear);
+        var old=RenderTexture.active;
+        var linear=new Texture2D(1280,720,TextureFormat.RGBAHalf,false,true);
+        var texture=new Texture2D(1280,720,TextureFormat.RGB24,false);
+        VolumeStack oldStack=null;
+        VolumeStack captureStack=null;
+        try
+        {
+            if(!VolumeManager.instance.isInitialized)
+                RenderPipeline.SubmitRenderRequest(camera,new UniversalRenderPipeline.SingleCameraRequest{destination=target});
+            oldStack=VolumeManager.instance.stack;
+            captureStack=VolumeManager.instance.CreateStack();
+            // SingleCameraRequest does not update volumes automatically.
+            VolumeManager.instance.stack=captureStack;
+            VolumeManager.instance.Update(camera.transform,camera.GetUniversalAdditionalCameraData().volumeLayerMask);
+            RenderPipeline.SubmitRenderRequest(camera,new UniversalRenderPipeline.SingleCameraRequest{destination=target});
+            RenderTexture.active=target;linear.ReadPixels(new Rect(0,0,1280,720),0,0);linear.Apply();
+            var pixels=linear.GetPixels();
+            float maximum=0;
+            for(int i=0;i<pixels.Length;i++)
+            {
+                var color=pixels[i];
+                if(float.IsNaN(color.r)||float.IsNaN(color.g)||float.IsNaN(color.b)||float.IsInfinity(color.r)||float.IsInfinity(color.g)||float.IsInfinity(color.b))
+                    throw new Exception("Non-finite cloud render output.");
+                maximum=Mathf.Max(maximum,Mathf.Max(color.r,Mathf.Max(color.g,color.b)));
+                if(QualitySettings.activeColorSpace==ColorSpace.Linear)pixels[i]=color.gamma;
+            }
+            File.AppendAllText(Output+"display-verification.txt",name+": HDR float target; tone="+captureStack.GetComponent<Tonemapping>().mode.value+"; exposure="+captureStack.GetComponent<ColorAdjustments>().postExposure.value+" EV; max tone-mapped linear channel="+maximum+"\n");
+            texture.SetPixels(pixels);texture.Apply();
+            File.WriteAllBytes(Output+name+".png",texture.EncodeToPNG());
+        }
+        finally
+        {
+            if(captureStack!=null){VolumeManager.instance.stack=oldStack;VolumeManager.instance.DestroyStack(captureStack);}
+            RenderTexture.active=old;RenderTexture.ReleaseTemporary(target);
+            UnityEngine.Object.DestroyImmediate(linear);UnityEngine.Object.DestroyImmediate(texture);
+        }
     }
 }

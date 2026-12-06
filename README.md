@@ -68,3 +68,13 @@ Open `Assets/Scenes/SunsetSea.unity` and enter Play. Click Game view for first-p
 The scene uses an original procedural observation deck, mountain silhouettes, volumetric cloud sea and an artistic gradient sky with a sun disk. Cloud Study > Capture Sunset Sea renders three fixed-camera frames and depth-clipping diagnostics. The recorded Play-mode input check passed walking, jumping, eye-height camera positioning and key-3 stage switching. The platform collision checks passed grounding, lateral motion and front parapet blocking. Mouse feel and exhaustive edge-case traversal remain unmeasured.
 
 [Three stages](Docs/SunsetSea/06-three-stages.png) · [Ridge occlusion](Docs/SunsetSea/07-ridge-comparison.png) · [Implementation and validation](Docs/SunsetSea/Process.md)
+
+## Current cloud-sea lighting study
+
+`SunsetSea.unity` now uses a connected cloud deck, a 10-micrometre HG–Draine droplet-phase fit (Jendersie & d'Eon, 2023), and four scattering octaves inspired by Frostbite / Wrenninge. The higher-order terms replace the legacy bounce heuristic. The forest and valley retain the legacy lighting default.
+
+Use **Cloud Study > Apply and Capture Mie and Multiple Scattering** to render the legacy, phase-only and multiple-scattering models with the same camera, density, sunlight, sampling budgets and common ACES / 0 EV display. The study includes three sunset stages and front/side/back lighting. Float HDR capture and explicit VolumeStack updates prevent clipping before tone mapping. The default cloud material uses the new model; **Cloud Lighting Model** allows comparison with the other two modes.
+
+[Before / after](Docs/CloudLighting/02-sunset-comparison.png) · [Phase-only ablation](Docs/CloudLighting/07-ablation.png) · [Front light](Docs/CloudLighting/04-front-comparison.png) · [Side light](Docs/CloudLighting/05-side-comparison.png) · [Methods, sources and validation](Docs/CloudLighting/Process.md)
+
+The octave model is an approximation, not a path-traced or precomputed multiple-scattering solution. Numerical normalization and image checks are recorded; GPU performance and physical-reference accuracy are not claimed.

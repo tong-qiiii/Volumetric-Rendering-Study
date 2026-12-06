@@ -1,0 +1,41 @@
+{
+  "baselineMatchesPreviousStage": true,
+  "cloudOffImagesIdentical": true,
+  "sideLightCloudOffImagesIdentical": true,
+  "mask": "y=280..569; baseline vs cloud-off RGB absolute difference sum >6",
+  "cloudMaskPixels": 323965.0,
+  "meanLinearizedPngLuminance": {
+    "PhaseOnly": 0.2291111550911753,
+    "Baseline": 0.21987326659372192,
+    "Multiple": 0.31524478491741703
+  },
+  "meanAbsoluteRgbDifferenceFromBaseline": {
+    "Multiple": 0.07425233642515082,
+    "PhaseOnly": 0.01682962806943467
+  },
+  "fractionWithAnyChannelAtLeast254": {
+    "PhaseOnly": 0.06827589400089516,
+    "Baseline": 0.01439970367169293,
+    "Multiple": 0.25623138301977066
+  },
+  "deck": {
+    "rectangle": [
+      200,
+      590,
+      800,
+      65
+    ],
+    "ignoreDepthVsOffChangedPixels": 52000,
+    "normalVsOffChangedPixels": 0
+  },
+  "ridge": {
+    "rectangle": [
+      1250,
+      380,
+      20,
+      40
+    ],
+    "ignoreDepthVsOffChangedPixels": 800,
+    "normalVsOffChangedPixels": 0
+  }
+}

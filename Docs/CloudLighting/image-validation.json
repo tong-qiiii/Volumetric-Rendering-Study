@@ -1,0 +1,43 @@
+{
+  "rawBaselineBeforeDisplayMatchesPreviousStage": true,
+  "commonDisplayBaselineMatchesUntonemappedPreviousStage": false,
+  "expectedDisplayChange": "All current models use common ACES, 0 EV, float HDR capture; previous stage used untonemapped 8-bit capture.",
+  "cloudOffImagesIdentical": true,
+  "sideLightCloudOffImagesIdentical": true,
+  "mask": "y=280..569; baseline vs cloud-off RGB absolute difference sum >6",
+  "cloudMaskPixels": 323451.0,
+  "meanLinearizedPngLuminance": {
+    "Multiple": 0.23184916515583492,
+    "PhaseOnly": 0.15100078792861832,
+    "Baseline": 0.14011884677783748
+  },
+  "meanAbsoluteRgbDifferenceFromBaseline": {
+    "PhaseOnly": 0.01946658465891904,
+    "Multiple": 0.08589348412390026
+  },
+  "fractionWithAnyChannelAtLeast254": {
+    "Multiple": 0.002835050749572578,
+    "PhaseOnly": 0.0004730237346615098,
+    "Baseline": 0.0
+  },
+  "deck": {
+    "ignoreDepthVsOffChangedPixels": 52000,
+    "normalVsOffChangedPixels": 0,
+    "rectangle": [
+      200,
+      590,
+      800,
+      65
+    ]
+  },
+  "ridge": {
+    "ignoreDepthVsOffChangedPixels": 800,
+    "normalVsOffChangedPixels": 0,
+    "rectangle": [
+      1250,
+      380,
+      20,
+      40
+    ]
+  }
+}

@@ -1,0 +1,108 @@
+{
+  "normalization_and_first_moment": [
+    {
+      "diameter_um": 5,
+      "octave": 0,
+      "sphere_integral": 1.0000000000031557,
+      "mean_cosine": 0.843424072602984
+    },
+    {
+      "diameter_um": 5,
+      "octave": 1,
+      "sphere_integral": 1.0000000000013185,
+      "mean_cosine": 0.3830049735020995
+    },
+    {
+      "diameter_um": 5,
+      "octave": 2,
+      "sphere_integral": 1.0000000000015365,
+      "mean_cosine": 0.1615099692643417
+    },
+    {
+      "diameter_um": 5,
+      "octave": 3,
+      "sphere_integral": 1.0000000000016631,
+      "mean_cosine": 0.07033270762929822
+    },
+    {
+      "diameter_um": 10,
+      "octave": 0,
+      "sphere_integral": 1.000000000004349,
+      "mean_cosine": 0.8641636685145755
+    },
+    {
+      "diameter_um": 10,
+      "octave": 1,
+      "sphere_integral": 1.0000000000013918,
+      "mean_cosine": 0.4011298755480559
+    },
+    {
+      "diameter_um": 10,
+      "octave": 2,
+      "sphere_integral": 1.000000000001494,
+      "mean_cosine": 0.16773902918334907
+    },
+    {
+      "diameter_um": 10,
+      "octave": 3,
+      "sphere_integral": 1.0000000000013691,
+      "mean_cosine": 0.07216994492982381
+    },
+    {
+      "diameter_um": 20,
+      "octave": 0,
+      "sphere_integral": 1.0000000000045355,
+      "mean_cosine": 0.8793103943067735
+    },
+    {
+      "diameter_um": 20,
+      "octave": 1,
+      "sphere_integral": 1.0000000000012672,
+      "mean_cosine": 0.4162622729708155
+    },
+    {
+      "diameter_um": 20,
+      "octave": 2,
+      "sphere_integral": 1.0000000000014215,
+      "mean_cosine": 0.17364600409078115
+    },
+    {
+      "diameter_um": 20,
+      "octave": 3,
+      "sphere_integral": 1.000000000001036,
+      "mean_cosine": 0.07393907876162134
+    },
+    {
+      "diameter_um": 50,
+      "octave": 0,
+      "sphere_integral": 1.0000000000043336,
+      "mean_cosine": 0.8911936354092853
+    },
+    {
+      "diameter_um": 50,
+      "octave": 1,
+      "sphere_integral": 1.0000000000012754,
+      "mean_cosine": 0.4289709198015757
+    },
+    {
+      "diameter_um": 50,
+      "octave": 2,
+      "sphere_integral": 1.0000000000013392,
+      "mean_cosine": 0.17910320088748227
+    },
+    {
+      "diameter_um": 50,
+      "octave": 3,
+      "sphere_integral": 1.000000000000656,
+      "mean_cosine": 0.0755827561699488
+    }
+  ],
+  "max_homogeneous_slab_integration_error": 7.235531618299262e-15,
+  "effective_octave_albedos": [
+    1.0,
+    0.75,
+    0.5625,
+    0.421875
+  ],
+  "checks_passed": true
+}

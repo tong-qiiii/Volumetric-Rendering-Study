@@ -27,6 +27,12 @@ Shader "Custom/VolumetricFog"
         _Anisotropy ("Scattering Anisotropy", Range(-0.8, 0.8)) = 0.42
         _SecondaryAnisotropy ("Secondary Anisotropy", Range(-0.8, 0.8)) = -0.22
         _PhaseBlend ("Secondary Phase Weight", Range(0, 1)) = 0
+        [Enum(LegacyDoubleHG,0,MiePhase,1,MieAndMultipleScattering,2)] _CloudLightingMode ("Cloud Lighting Model", Float) = 0
+        _MieDiameter ("Mean Droplet Diameter (micrometres)", Range(5,50)) = 10
+        _ScatteringAlbedo ("Single Scattering Albedo", Range(0,1)) = 1
+        _MSContribution ("Multiple Scattering Contribution", Range(0,0.9)) = 0.45
+        _MSExtinction ("Multiple Scattering Extinction", Range(0.1,0.95)) = 0.60
+        _MSPhase ("Multiple Scattering Phase Retention", Range(0,0.9)) = 0.45
         _AmbientStrength ("Ambient Strength", Range(0, 1)) = 0.32
         _SkyFillColor ("Sky Fill Color", Color) = (0.68, 0.81, 1.0, 1.0)
         _SkyFillStrength ("Sky Fill Strength", Range(0, 1)) = 0
@@ -114,6 +120,12 @@ Shader "Custom/VolumetricFog"
                 float _Anisotropy;
                 float _SecondaryAnisotropy;
                 float _PhaseBlend;
+                float _CloudLightingMode;
+                float _MieDiameter;
+                float _ScatteringAlbedo;
+                float _MSContribution;
+                float _MSExtinction;
+                float _MSPhase;
                 float _AmbientStrength;
                 float4 _SkyFillColor;
                 float _SkyFillStrength;
@@ -187,6 +199,7 @@ Shader "Custom/VolumetricFog"
 
             #include "CumulusDensity.hlsl"
             #include "NubisCloudDensity.hlsl"
+            #include "CloudScattering.hlsl"
 
             float SampleDensity(float3 positionOS, float3 windOffset, bool sampleDetail)
             {
@@ -362,6 +375,32 @@ Shader "Custom/VolumetricFog"
                 float cosTheta = clamp(dot(rayDir, mainLight.direction), -1.0, 1.0);
                 float phase = RelativeHenyeyGreenstein(cosTheta, _Anisotropy);
                 phase = lerp(phase, RelativeHenyeyGreenstein(cosTheta, _SecondaryAnisotropy), _PhaseBlend);
+                bool mieLighting = _CloudLightingMode > 0.5;
+                bool multiScattering = _CloudLightingMode > 1.5;
+                float4 octavePhase = 0;
+                float4 extinctionScale = 1;
+                float4 scatteringRatio = 1;
+                if (mieLighting)
+                {
+                    float4 parameters = CloudMieParameters(_MieDiameter);
+                    float angularScale = 1.0;
+                    float e = 1.0;
+                    float s = saturate(_ScatteringAlbedo);
+                    // Frostbite / Wrenninge-style octaves: sigma_s*a^n, sigma_t*b^n.
+                    // a<=b keeps every effective octave's scattering albedo <=1.
+                    float b = clamp(_MSExtinction, 0.1, 0.95);
+                    float a = min(saturate(_MSContribution), b);
+                    [unroll] for (int order=0; order<4; order++)
+                    {
+                        octavePhase[order] = CloudRelativeMie(cosTheta, parameters, angularScale);
+                        extinctionScale[order] = e;
+                        scatteringRatio[order] = s / e;
+                        angularScale *= saturate(_MSPhase);
+                        e *= b;
+                        s *= a * saturate(_ScatteringAlbedo);
+                    }
+                    phase = octavePhase.x;
+                }
                 float3 sunColor = mainLight.color * mainLight.distanceAttenuation;
                 int lightSteps = _LightExtinction > 0.0 ? (int)clamp(_LightSteps, 0.0, 8.0) : 0;
                 float3 skyDirOS = TransformWorldToObjectDir(float3(0.0, 1.0, 0.0), false);
@@ -370,6 +409,7 @@ Shader "Custom/VolumetricFog"
                 float3 wind = _WindDirection.xyz / max(1e-4, length(_WindDirection.xyz));
                 float3 windOffset = wind * (_Time.y * _NoiseSpeed);
                 float transmittance = 1.0;
+                float3 multiViewTransmittance = 1.0;
                 float3 accumulatedColor = 0.0;
 
                 float jitter = _CumulusMode > .5 ? frac(52.9829189*frac(dot(input.positionHCS.xy,float2(.06711056,.00583715)))) : .5;
@@ -386,12 +426,16 @@ Shader "Custom/VolumetricFog"
                     float sunTransmittance = exp(-sunDepth * _LightExtinction);
                     // A broader, less attenuated lobe approximates light scattered into the cloud interior.
                     float fill = _CloudBounce * max(0.0, sqrt(sunTransmittance) - sunTransmittance);
+                    // Explicit scattering octaves replace the old ad-hoc bounce term.
+                    if (multiScattering) fill = 0;
                     float lighting = phase * sunTransmittance + fill;
+                    float sceneShadow = 1.0;
                     if (_SceneShadows > 0.5)
                     {
                         float3 sampleWS = originWS + rayDir * distanceAlongRay;
                         float shadow = MainLightRealtimeShadow(TransformWorldToShadowCoord(sampleWS));
                         shadow = lerp(shadow, 1.0, GetMainLightShadowFade(sampleWS));
+                        sceneShadow = shadow;
                         lighting *= shadow;
                     }
                     float3 ambient = _AmbientStrength;
@@ -402,10 +446,25 @@ Shader "Custom/VolumetricFog"
                         ambient += skyColor * exp(-0.65 * skyDepth);
                     }
                     float3 sourceColor = _FogColor.rgb * (ambient + sunColor * lighting);
+                    if (mieLighting) sourceColor *= scatteringRatio.x;
                     float stepTransmittance = exp(-density * stepLength);
                     accumulatedColor += transmittance * (1.0 - stepTransmittance) * sourceColor;
+                    if (multiScattering)
+                    {
+                        // Reuse the measured sun optical depth, but integrate each
+                        // thinner effective medium on BOTH sun and view paths.
+                        [unroll] for (int order=1; order<4; order++)
+                        {
+                            float localT = exp(-density * stepLength * extinctionScale[order]);
+                            float sunT = exp(-sunDepth * _LightExtinction * extinctionScale[order]);
+                            float3 incoming = sunColor * sceneShadow * octavePhase[order] * sunT;
+                            accumulatedColor += _FogColor.rgb * incoming * scatteringRatio[order]
+                                * multiViewTransmittance[order-1] * (1.0-localT);
+                            multiViewTransmittance[order-1] *= localT;
+                        }
+                    }
                     transmittance *= stepTransmittance;
-                    if (transmittance < 0.01)
+                    if (multiScattering ? multiViewTransmittance.z < 0.01 : transmittance < 0.01)
                         break;
                 }
 
