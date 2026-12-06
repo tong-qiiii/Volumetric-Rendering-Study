@@ -1,0 +1,7 @@
+Before=air off; CloudOnly=air on cloud radiance; After=air on clouds and opaque scene; ZeroDensity=After with sigma=0.
+Same density, HG-Draine + 4 octaves, sunlight, camera (0,39.2,-4), 8deg pitch, FOV62, far650, 1280x720, 192/8/3 budgets, frozen noise, ACES/0EV.
+Haze extinction=0.0025 per metre; RGB multipliers=(0.75,1,1.3); clear near range=20m; exponential height scale=200m.
+Sky gradient/glow inputs are shared with the scene sky. Weighted visible cloud distance is used for cloud composition.
+Density SHA256=E70A5A4983DD139AFE3FE3E8B7A7CA635F981E26C6A66F388848F1F7EDFFDF20
+Scene SHA256=7679F35FC6F16DAA35E35587E6D0E2871165A5665C8A5A243545565F742D0EBE
+Unity=6000.6.0f1 / NVIDIA GeForce RTX 4070 Laptop GPU

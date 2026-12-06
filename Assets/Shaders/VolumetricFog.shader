@@ -33,6 +33,15 @@ Shader "Custom/VolumetricFog"
         _MSContribution ("Multiple Scattering Contribution", Range(0,0.9)) = 0.45
         _MSExtinction ("Multiple Scattering Extinction", Range(0.1,0.95)) = 0.60
         _MSPhase ("Multiple Scattering Phase Retention", Range(0,0.9)) = 0.45
+        [Enum(Off,0,CloudOnly,1,CloudAndScene,2)] _AerialMode ("Air Perspective", Float) = 0
+        _AerialDensity ("Air Extinction per metre", Range(0,0.01)) = 0.0025
+        _AerialExtinctionRGB ("Relative Air Extinction RGB", Vector) = (0.75,1,1.3,0)
+        _AerialStart ("Clear Near Range (metres)", Float) = 20
+        _AerialScaleHeight ("Haze Scale Height (metres)", Float) = 200
+        [HideInInspector] _AerialHorizon ("Air Horizon", Color) = (0.72,0.38,0.22,1)
+        [HideInInspector] _AerialZenith ("Air Zenith", Color) = (0.16,0.18,0.38,1)
+        [HideInInspector] _AerialSunDirection ("Air Sun Direction", Vector) = (0,0.1,1,0)
+        [HideInInspector] _AerialSunColor ("Air Sun Color", Color) = (2.5,1.3,0.55,1)
         _AmbientStrength ("Ambient Strength", Range(0, 1)) = 0.32
         _SkyFillColor ("Sky Fill Color", Color) = (0.68, 0.81, 1.0, 1.0)
         _SkyFillStrength ("Sky Fill Strength", Range(0, 1)) = 0
@@ -126,6 +135,15 @@ Shader "Custom/VolumetricFog"
                 float _MSContribution;
                 float _MSExtinction;
                 float _MSPhase;
+                float _AerialMode;
+                float _AerialDensity;
+                float4 _AerialExtinctionRGB;
+                float _AerialStart;
+                float _AerialScaleHeight;
+                float4 _AerialHorizon;
+                float4 _AerialZenith;
+                float4 _AerialSunDirection;
+                float4 _AerialSunColor;
                 float _AmbientStrength;
                 float4 _SkyFillColor;
                 float _SkyFillStrength;
@@ -200,6 +218,7 @@ Shader "Custom/VolumetricFog"
             #include "CumulusDensity.hlsl"
             #include "NubisCloudDensity.hlsl"
             #include "CloudScattering.hlsl"
+            #include "AerialPerspective.hlsl"
 
             float SampleDensity(float3 positionOS, float3 windOffset, bool sampleDetail)
             {
@@ -411,6 +430,8 @@ Shader "Custom/VolumetricFog"
                 float transmittance = 1.0;
                 float3 multiViewTransmittance = 1.0;
                 float3 accumulatedColor = 0.0;
+                float cloudDistanceSum = 0.0;
+                float cloudDistanceWeight = 0.0;
 
                 float jitter = _CumulusMode > .5 ? frac(52.9829189*frac(dot(input.positionHCS.xy,float2(.06711056,.00583715)))) : .5;
                 [loop]
@@ -448,7 +469,10 @@ Shader "Custom/VolumetricFog"
                     float3 sourceColor = _FogColor.rgb * (ambient + sunColor * lighting);
                     if (mieLighting) sourceColor *= scatteringRatio.x;
                     float stepTransmittance = exp(-density * stepLength);
-                    accumulatedColor += transmittance * (1.0 - stepTransmittance) * sourceColor;
+                    float visibleWeight = transmittance * (1.0 - stepTransmittance);
+                    cloudDistanceSum += visibleWeight * distanceAlongRay;
+                    cloudDistanceWeight += visibleWeight;
+                    accumulatedColor += visibleWeight * sourceColor;
                     if (multiScattering)
                     {
                         // Reuse the measured sun optical depth, but integrate each
@@ -468,7 +492,15 @@ Shader "Custom/VolumetricFog"
                         break;
                 }
 
-                return half4(accumulatedColor, 1.0 - transmittance);
+                float opacity = 1.0-transmittance;
+                if (_AerialMode > 0.5 && cloudDistanceWeight > 1e-6)
+                {
+                    float distance = cloudDistanceSum/cloudDistanceWeight;
+                    accumulatedColor = ApplyAerialPerspective(accumulatedColor,opacity,distance,rayDir,
+                        originWS.y,_AerialDensity,_AerialExtinctionRGB.rgb,_AerialStart,_AerialScaleHeight,
+                        _AerialHorizon.rgb,_AerialZenith.rgb,_AerialSunDirection.xyz,_AerialSunColor.rgb);
+                }
+                return half4(accumulatedColor, opacity);
             }
             ENDHLSL
         }

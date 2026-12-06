@@ -73,6 +73,7 @@ public static class SunsetSeaBuilder
         RenderSettings.skybox=sky;RenderSettings.sun=light;RenderSettings.fog=false;RenderSettings.ambientMode=AmbientMode.Flat;
         var lighting=new GameObject("Sunset stages").AddComponent<SunsetSeaLighting>();lighting.sun=light;lighting.clouds=volume.GetComponent<Renderer>();lighting.sky=sky;lighting.SetPhase(1);EditorUtility.SetDirty(sky);EditorUtility.SetDirty(cloud);
         if(cloud.HasProperty("_CloudLightingMode") && cloud.GetFloat("_CloudLightingMode")>.5f)SunsetCloudDisplay.Apply(scene);
+        if(cloud.HasProperty("_AerialMode") && cloud.GetFloat("_AerialMode")>.5f)SunsetAerialSetup.Apply(scene);
         AssetDatabase.SaveAssets();if(previous.path==Path)EditorSceneManager.CloseScene(previous,true);EditorSceneManager.SaveScene(scene,Path);
         CheckWalking();Capture();SceneManager.SetActiveScene(scene);lighting.SetPhase(1);RenderSettings.skybox=sky;EditorSceneManager.SaveScene(scene,Path);
         if(previous.IsValid()&&previous.isLoaded&&!previous.isDirty)EditorSceneManager.CloseScene(previous,true);

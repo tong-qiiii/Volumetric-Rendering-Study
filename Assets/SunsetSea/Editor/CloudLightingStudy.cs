@@ -53,9 +53,9 @@ public static class CloudLightingStudy
             {
                 int selectedMode = mode;
                 SunsetSeaBuilder.Output = Output + Modes[mode] + "/";
-                SunsetSeaBuilder.Capture(m => Configure(m, selectedMode));
+                SunsetSeaBuilder.Capture(m => ConfigureCapture(m, selectedMode));
                 SunsetSeaBuilder.Output = Output + Modes[mode] + "/Angles/";
-                SunsetSeaBuilder.Capture(m => Configure(m, selectedMode), null, (lighting,index) =>
+                SunsetSeaBuilder.Capture(m => ConfigureCapture(m, selectedMode), null, (lighting,index) =>
                 {
                     // Same sunset irradiance and fixed camera; only solar azimuth changes.
                     lighting.SetPhase(1);
@@ -89,6 +89,13 @@ public static class CloudLightingStudy
             Debug.LogException(error);
         }
         finally { SunsetSeaBuilder.Output = previousOutput; }
+    }
+
+    static void ConfigureCapture(Material material, int mode)
+    {
+        Configure(material, mode);
+        // Historical lighting comparisons exclude the later aerial-perspective stage.
+        if (material.HasProperty("_AerialMode")) material.SetFloat("_AerialMode", 0);
     }
 
     static void Configure(Material material, int mode)

@@ -1,0 +1,48 @@
+{
+  "beforeMatchesPreviousLightingStage": true,
+  "cloudOnlyCloudOffMatchesBefore": true,
+  "zeroDensityChangedPixels": {
+    "05-cloud-off": 0,
+    "01-before": 0,
+    "03-after": 0,
+    "04-depth-disabled": 0,
+    "02-sunset": 0
+  },
+  "skyChangedPixels": 0,
+  "nearDeckChangedPixels": 0,
+  "opaqueSceneChangesExpected": 154318,
+  "farCloudBand": {
+    "beforeNeighbourGradient": 0.011715325060866767,
+    "meanRgbChange": 0.11904924877644038,
+    "afterNeighbourGradient": 0.009429111934947634,
+    "y": [
+      285,
+      335
+    ],
+    "pixels": 58438.0
+  },
+  "nearCloudBand": {
+    "beforeNeighbourGradient": 0.0020384098738469246,
+    "meanRgbChange": 0.027705616933731286,
+    "afterNeighbourGradient": 0.0018950592653261427,
+    "y": [
+      440,
+      570
+    ],
+    "pixels": 151296.0
+  },
+  "deck": {
+    "normalVsOff": 0,
+    "ignoreDepthVsOff": 52000
+  },
+  "ridge": {
+    "normalVsOff": 0,
+    "ignoreDepthVsOff": 800,
+    "rectangle": [
+      1250,
+      380,
+      20,
+      40
+    ]
+  }
+}

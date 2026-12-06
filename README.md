@@ -78,3 +78,11 @@ Use **Cloud Study > Apply and Capture Mie and Multiple Scattering** to render th
 [Before / after](Docs/CloudLighting/02-sunset-comparison.png) · [Phase-only ablation](Docs/CloudLighting/07-ablation.png) · [Front light](Docs/CloudLighting/04-front-comparison.png) · [Side light](Docs/CloudLighting/05-side-comparison.png) · [Methods, sources and validation](Docs/CloudLighting/Process.md)
 
 The octave model is an approximation, not a path-traced or precomputed multiple-scattering solution. Numerical normalization and image checks are recorded; GPU performance and physical-reference accuracy are not claimed.
+
+## Cloud-sea aerial perspective
+
+`SunsetSea.unity` now shares height-dependent aerial perspective between its volumetric clouds and opaque mountains. Visible-opacity-weighted cloud distance controls cloud-to-camera attenuation; the PC renderer applies the same air parameters to scene surfaces before transparent clouds. Near objects and clear sky pixels remain unchanged. Other scenes do not have the opt-in camera marker, and their cloud materials default to this effect being off.
+
+Use **Cloud Study > Apply and Capture Aerial Perspective** for fixed-camera Before / CloudOnly / After studies, including three sunset stages and depth diagnostics. The earlier lighting study disables aerial perspective in its temporary comparison materials. The air model uses an analytic height-density integral and the authored sky as its color source; it is not a full planetary-atmosphere LUT implementation.
+
+[Sunset comparison](Docs/CloudAerial/02-sunset-comparison.png) · [Cloud / terrain ablation](Docs/CloudAerial/04-ablation.png) · [Methods, sources and validation](Docs/CloudAerial/Process.md)

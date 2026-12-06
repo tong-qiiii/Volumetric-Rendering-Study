@@ -27,6 +27,13 @@ public sealed class SunsetSeaLighting : MonoBehaviour
         sky.SetColor("_Zenith", phase==0 ? new Color(.12f,.32f,.57f) : phase==1 ? new Color(.16f,.18f,.38f) : new Color(.025f,.035f,.10f));
         sky.SetColor("_SunColor", phase==2 ? Color.black : new Color(2.5f,1.3f,.55f));
         RenderSettings.ambientLight = phase==2 ? new Color(.08f,.10f,.19f) : new Color(.22f,.25f,.32f);
+        if(material.HasProperty("_AerialMode"))
+        {
+            material.SetColor("_AerialHorizon",sky.GetColor("_Horizon"));
+            material.SetColor("_AerialZenith",sky.GetColor("_Zenith"));
+            material.SetVector("_AerialSunDirection",sky.GetVector("_SunDirection"));
+            material.SetColor("_AerialSunColor",sky.GetColor("_SunColor"));
+        }
     }
     void Start()
     {
