@@ -1,0 +1,89 @@
+{
+  "stages": {
+    "01-before": {
+      "changedPixels": 5.0,
+      "brighterPixels": 0.0,
+      "meanAbsoluteRgb": 2.3403458605664416E-06,
+      "rgbRMSE": 9.994961494282373E-05,
+      "maxChannelDifference": 0.01568627450980392
+    },
+    "02-sunset": {
+      "changedPixels": 756.0,
+      "brighterPixels": 0.0,
+      "meanAbsoluteRgb": 5.121244099493274E-05,
+      "rgbRMSE": 0.0006633262460845901,
+      "maxChannelDifference": 0.0392156862745098
+    },
+    "03-after": {
+      "changedPixels": 0.0,
+      "brighterPixels": 0.0,
+      "meanAbsoluteRgb": 0.0,
+      "rgbRMSE": 0.0,
+      "maxChannelDifference": 0.0
+    }
+  },
+  "receiverIsolation": {
+    "changedPixels": 65500.0,
+    "brighterPixels": 0.0,
+    "meanAbsoluteRgb": 0.0015383504675015194,
+    "rgbRMSE": 0.005869757378495216,
+    "maxChannelDifference": 0.043137254901960784
+  },
+  "sky": {
+    "changedPixels": 0.0,
+    "brighterPixels": 0.0,
+    "meanAbsoluteRgb": 0.0,
+    "rgbRMSE": 0.0,
+    "maxChannelDifference": 0.0
+  },
+  "cloudOnlyRegion": {
+    "changedPixels": 0.0,
+    "brighterPixels": 0.0,
+    "meanAbsoluteRgb": 0.0,
+    "rgbRMSE": 0.0,
+    "maxChannelDifference": 0.0
+  },
+  "zeroDensitySurface": {
+    "changedPixels": 0.0,
+    "brighterPixels": 0.0,
+    "meanAbsoluteRgb": 0.0,
+    "rgbRMSE": 0.0,
+    "maxChannelDifference": 0.0
+  },
+  "noSunExactIdentity": true,
+  "visibilityZeroIdentity": {
+    "changedPixels": 0.0,
+    "brighterPixels": 0.0,
+    "meanAbsoluteRgb": 0.0,
+    "rgbRMSE": 0.0,
+    "maxChannelDifference": 0.0
+  },
+  "visibilityMovement": {
+    "changedPixels": 41182.0,
+    "brighterPixels": 23455.0,
+    "meanAbsoluteRgb": 0.0046070020311353,
+    "rgbRMSE": 0.030149971205507595,
+    "maxChannelDifference": 0.6039215686274509
+  },
+  "visibility256Vs512": {
+    "changedPixels": 1091.0,
+    "brighterPixels": 431.0,
+    "meanAbsoluteRgb": 0.000125753165849691,
+    "rgbRMSE": 0.0008631211477024453,
+    "maxChannelDifference": 0.023529411764705882
+  },
+  "ridgeClipping": {
+    "changedPixels": 0.0,
+    "brighterPixels": 0.0,
+    "meanAbsoluteRgb": 4.738562091503268E-05,
+    "rgbRMSE": 0.0004310753581134941,
+    "maxChannelDifference": 0.00392156862745098
+  },
+  "cloudShapeContinuity": {
+    "changedPixels": 0.0,
+    "brighterPixels": 0.0,
+    "meanAbsoluteRgb": 0.0,
+    "rgbRMSE": 0.0,
+    "maxChannelDifference": 0.0
+  }
+}

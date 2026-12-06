@@ -86,3 +86,13 @@ The octave model is an approximation, not a path-traced or precomputed multiple-
 Use **Cloud Study > Apply and Capture Aerial Perspective** for fixed-camera Before / CloudOnly / After studies, including three sunset stages and depth diagnostics. The earlier lighting study disables aerial perspective in its temporary comparison materials. The air model uses an analytic height-density integral and the authored sky as its color source; it is not a full planetary-atmosphere LUT implementation.
 
 [Sunset comparison](Docs/CloudAerial/02-sunset-comparison.png) · [Cloud / terrain ablation](Docs/CloudAerial/04-ablation.png) · [Methods, sources and validation](Docs/CloudAerial/Process.md)
+
+## Clouds casting shadows onto the scene
+
+SunsetSea's rock, platform and timber materials now integrate cloud density toward the sun and attenuate only the main directional-light term. The receiver and visible volume share the world-space Nubis density function and wind phase. Existing sky illumination, emission, geometry shadows and aerial perspective are retained. Press **F3** during Play to toggle cloud shadows.
+
+Use **Cloud Study > Apply and Capture Cloud Shadows** for controlled on/off pairs, a separately labelled front-lit diagnostic, hidden-cloud surface isolation, wind-phase movement and 256/512-sample visibility comparisons. Changes in the ordinary platform composition are subtle because much of the receiving terrain is hidden by clouds or back-facing. This is direct per-surface ray integration, not a cached production cloud-shadow map; no performance improvement is claimed.
+
+The study also fixes the saved cloud material's aerial-perspective mode to 2; earlier aerial captures had the effect enabled, but the persisted material still had it off.
+
+[Surface isolation](Docs/CloudShadows/05-surface-isolation.png) · [Visibility and motion](Docs/CloudShadows/06-shadow-visibility-and-motion.png) · [Implementation and validation](Docs/CloudShadows/Process.md)

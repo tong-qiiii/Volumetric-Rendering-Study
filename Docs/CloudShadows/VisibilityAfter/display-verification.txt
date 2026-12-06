@@ -1,0 +1,5 @@
+01-before: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
+02-sunset: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
+03-after: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.6323242
+04-depth-disabled: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
+05-cloud-off: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992

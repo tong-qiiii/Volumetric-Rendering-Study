@@ -8,6 +8,7 @@ Shader "Custom/VolumetricFog"
 
         _NoiseScale ("Noise Scale", Range(0.5, 10)) = 3.0
         _NoiseSpeed ("Noise Speed", Range(0, 2)) = 0.1
+        [HideInInspector] _CloudWindPhase ("Cloud Wind Phase", Vector) = (0,0,0,0)
         _NoiseThreshold ("Base Noise Threshold", Range(0, 1)) = 0.35
         _Coverage ("Coverage", Range(0, 1)) = 0.80
         _CloudBase ("Cloud Base", Range(0, 0.95)) = 0.08
@@ -114,6 +115,7 @@ Shader "Custom/VolumetricFog"
 
                 float _NoiseScale;
                 float _NoiseSpeed;
+                float4 _CloudWindPhase;
                 float _NoiseThreshold;
                 float _Coverage;
                 float _CloudBase;

@@ -74,6 +74,7 @@ public static class SunsetSeaBuilder
         var lighting=new GameObject("Sunset stages").AddComponent<SunsetSeaLighting>();lighting.sun=light;lighting.clouds=volume.GetComponent<Renderer>();lighting.sky=sky;lighting.SetPhase(1);EditorUtility.SetDirty(sky);EditorUtility.SetDirty(cloud);
         if(cloud.HasProperty("_CloudLightingMode") && cloud.GetFloat("_CloudLightingMode")>.5f)SunsetCloudDisplay.Apply(scene);
         if(cloud.HasProperty("_AerialMode") && cloud.GetFloat("_AerialMode")>.5f)SunsetAerialSetup.Apply(scene);
+        if(cloud.HasProperty("_NubisShape") && cloud.GetFloat("_NubisShape")>.5f)CloudShadowStudy.Apply(scene);
         AssetDatabase.SaveAssets();if(previous.path==Path)EditorSceneManager.CloseScene(previous,true);EditorSceneManager.SaveScene(scene,Path);
         CheckWalking();Capture();SceneManager.SetActiveScene(scene);lighting.SetPhase(1);RenderSettings.skybox=sky;EditorSceneManager.SaveScene(scene,Path);
         if(previous.IsValid()&&previous.isLoaded&&!previous.isDirty)EditorSceneManager.CloseScene(previous,true);
@@ -134,8 +135,9 @@ public static class SunsetSeaBuilder
         VolumeStack captureStack=null;
         try
         {
-            if(!VolumeManager.instance.isInitialized)
-                RenderPipeline.SubmitRenderRequest(camera,new UniversalRenderPipeline.SingleCameraRequest{destination=target});
+            // A pending pipeline rebuild can dispose VolumeStacks even when the
+            // manager reports initialized. Warm up before creating our capture stack.
+            RenderPipeline.SubmitRenderRequest(camera,new UniversalRenderPipeline.SingleCameraRequest{destination=target});
             oldStack=VolumeManager.instance.stack;
             captureStack=VolumeManager.instance.CreateStack();
             // SingleCameraRequest does not update volumes automatically.

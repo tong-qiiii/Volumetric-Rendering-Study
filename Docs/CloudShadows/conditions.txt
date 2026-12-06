@@ -1,0 +1,6 @@
+Unity=6000.6.0f1 / NVIDIA GeForce RTX 4070 Laptop GPU
+Cloud-to-surface solar visibility: 256 midpoint samples, exact shared Nubis density and wind; unchanged 192/8/3 cloud rendering.
+Before/After: same receiver shader, camera, sky, sun, density and ACES 0EV. Only cloud shadows toggle.
+Moved: deterministic existing-wind phase offset (1.2,0,0.6); cloud and shadow share offset.
+Receiver: original camera, solar elevation20 azimuth15 in every paired image; only sun azimuth differs from the standard before-sunset preset.
+Opaque receiver shadows modulate direct main light only; GI, emission, existing geometry shadows and cloud radiance retained.

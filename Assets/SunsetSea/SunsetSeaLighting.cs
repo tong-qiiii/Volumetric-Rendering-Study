@@ -47,7 +47,17 @@ public sealed class SunsetSeaLighting : MonoBehaviour
         if(keys.digit1Key.wasPressedThisFrame)SetPhase(0);
         if(keys.digit2Key.wasPressedThisFrame)SetPhase(1);
         if(keys.digit3Key.wasPressedThisFrame)SetPhase(2);
+        if(keys.f3Key.wasPressedThisFrame)
+        {
+            var shadows=GetComponent<SunsetCloudShadows>();
+            if(shadows)shadows.shadowsEnabled=!shadows.shadowsEnabled;
+        }
     }
-    void OnGUI(){GUI.Label(new Rect(16,45,650,26),"1 Before sunset    2 Sunset    3 After sunset");}
+    void OnGUI()
+    {
+        var shadows=GetComponent<SunsetCloudShadows>();
+        GUI.Label(new Rect(16,45,750,26),"1 Before sunset    2 Sunset    3 After sunset"+
+            (shadows ? "    F3 Cloud shadows "+(shadows.shadowsEnabled ? "ON" : "OFF") : ""));
+    }
     void OnDestroy(){if(cloudInstance)Destroy(cloudInstance);if(skyInstance)Destroy(skyInstance);}
 }

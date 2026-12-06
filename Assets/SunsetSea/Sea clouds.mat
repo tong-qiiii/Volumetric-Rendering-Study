@@ -38,7 +38,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _AerialDensity: 0.0025
-    - _AerialMode: 0
+    - _AerialMode: 2
     - _AerialScaleHeight: 200
     - _AerialStart: 20
     - _AmbientStrength: 0.07
@@ -81,6 +81,7 @@ Material:
     - _AerialSunColor: {r: 2.5000002, g: 1.3, b: 0.54999995, a: 1}
     - _AerialSunDirection: {r: 0, g: 0.1, b: 1, a: 0}
     - _AerialZenith: {r: 0.15999997, g: 0.17999998, b: 0.37999994, a: 1}
+    - _CloudWindPhase: {r: 0, g: 0, b: 0, a: 0}
     - _FogColor: {r: 0.9, g: 0.92, b: 1, a: 1}
     - _SkyFillColor: {r: 0.55, g: 0.66, b: 0.9, a: 1}
     - _WindDirection: {r: 1, g: 0, b: 0.5, a: 0}
