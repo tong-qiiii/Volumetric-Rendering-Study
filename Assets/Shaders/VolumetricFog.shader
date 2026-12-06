@@ -17,7 +17,7 @@ Shader "Custom/VolumetricFog"
         [ToggleUI] _UseBakedDensity ("Use Cached 3D Density", Float) = 0
         [NoScaleOffset] _CumulusDensityTex ("Cached Cumulus Density", 3D) = "" {}
         [ToggleUI] _CumulusMode ("Rounded Cumulus Volumes", Float) = 0
-        [ToggleUI] _NubisShape ("Layered Perlin-Worley Cumulus", Float) = 0
+        [ToggleUI] _NubisShape ("Continuous Perlin-Worley Cloud Sea", Float) = 0
         [NoScaleOffset] _NubisNoiseTex ("Perlin-Worley Shape and Detail", 3D) = "" {}
         _CloudBillow ("Billowing Shape", Range(0, 1)) = 0
         [ToggleUI] _UseWeatherMap ("Use Weather Map", Float) = 0

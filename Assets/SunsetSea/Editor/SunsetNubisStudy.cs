@@ -74,6 +74,10 @@ public static class SunsetNubisStudy
                 material.SetFloat("_ViewSteps", 192);
                 material.SetFloat("_LightSteps", 8);
                 material.SetFloat("_SkySteps", 3);
+            }, volume =>
+            {
+                volume.position = useNubis ? new Vector3(0, 0, 500) : new Vector3(0, 0, 130);
+                volume.localScale = useNubis ? new Vector3(1600, 120, 1400) : new Vector3(330, 120, 300);
             });
         }
         finally

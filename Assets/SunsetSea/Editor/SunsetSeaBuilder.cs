@@ -66,6 +66,7 @@ public static class SunsetSeaBuilder
         if(cloud.HasProperty("_UseBakedDensity") && cloud.GetFloat("_UseBakedDensity")>.5f){cloud.SetFloat("_ViewSteps",96);cloud.SetFloat("_LightSteps",8);cloud.SetFloat("_SkySteps",3);}
         // The Nubis study samples procedural shape/detail instead of the old density cache.
         if(cloud.HasProperty("_NubisShape") && cloud.GetFloat("_NubisShape")>.5f)cloud.SetFloat("_ViewSteps",192);
+        if(cloud.HasProperty("_NubisShape") && cloud.GetFloat("_NubisShape")>.5f){volume.transform.position=new Vector3(0,0,500);volume.transform.localScale=new Vector3(1600,120,1400);}
         var cameraObject=new GameObject("Main Camera");cameraObject.tag="MainCamera";var camera=cameraObject.AddComponent<Camera>();camera.transform.position=new Vector3(0,39.2f,-4);camera.transform.rotation=Quaternion.Euler(8,0,0);camera.fieldOfView=62;camera.farClipPlane=650;camera.nearClipPlane=.1f;camera.clearFlags=CameraClearFlags.Skybox;camera.GetUniversalAdditionalCameraData().requiresDepthTexture=true;camera.GetUniversalAdditionalCameraData().renderPostProcessing=true;cameraObject.AddComponent<AudioListener>();var walker=cameraObject.AddComponent<ForestExplorer>();walker.spawnPosition=new Vector3(0,37.7f,-4);walker.respawnHeight=25;walker.volumeObjectPrefix="Cloud sea";
         var light=new GameObject("Sun").AddComponent<Light>();light.type=LightType.Directional;light.shadows=LightShadows.Soft;
         var sky=AssetDatabase.LoadAssetAtPath<Material>(Root+"Sunset sky.mat");if(!sky){sky=new Material(Shader.Find("Custom/SunsetSeaSky"));AssetDatabase.CreateAsset(sky,Root+"Sunset sky.mat");}sky.shader=Shader.Find("Custom/SunsetSeaSky");sky.SetFloat("_SunSize",.045f);sky.SetFloat("_AtmosphereThickness",1.1f);
@@ -101,7 +102,7 @@ public static class SunsetSeaBuilder
     {
         Capture(null);
     }
-    public static void Capture(Action<Material> configureMaterial)
+    public static void Capture(Action<Material> configureMaterial, Action<Transform> configureVolume = null)
     {
         var originalSky=RenderSettings.skybox;var originalAmbient=RenderSettings.ambientLight;
         Directory.CreateDirectory(Output);var scene=EditorSceneManager.OpenPreviewScene(Path);
@@ -109,6 +110,7 @@ public static class SunsetSeaBuilder
         var lighting=roots.First(x=>x.name=="Sunset stages").GetComponent<SunsetSeaLighting>();
         var mat=new Material(lighting.clouds.sharedMaterial);lighting.clouds.sharedMaterial=mat;mat.SetFloat("_NoiseSpeed",0);var sky=new Material(lighting.sky);lighting.sky=sky;RenderSettings.skybox=sky;
         configureMaterial?.Invoke(mat);
+        configureVolume?.Invoke(lighting.clouds.transform);
         bool async=ShaderUtil.allowAsyncCompilation;ShaderUtil.allowAsyncCompilation=false;
         try{
             for(int i=0;i<3;i++){lighting.SetPhase(i);Render(camera,new[]{"01-before","02-sunset","03-after"}[i]);}

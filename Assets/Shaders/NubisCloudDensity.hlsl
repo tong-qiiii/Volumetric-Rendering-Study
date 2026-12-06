@@ -1,62 +1,37 @@
 #ifndef CLOUD_STUDY_NUBIS_DENSITY_INCLUDED
 #define CLOUD_STUDY_NUBIS_DENSITY_INCLUDED
 
-// Original implementation inspired by Schneider's Nubis (SIGGRAPH 2017):
-// height profiles, coverage remapping, Perlin-Worley shape and detail erosion.
-float RemapCloudDensity(float value, float lowerBound)
-{
-    return saturate((value - lowerBound) / max(1.0 - lowerBound, 0.001));
-}
-
+// A connected stratocumulus deck, inspired by Nubis coverage/height/detail modeling.
+// World-space sampling keeps billows round when the volume bounds are extended.
 float NubisCloudDensity(float3 positionOS, float3 windOffset)
 {
-    float3 position = positionOS * float3(330.0, 120.0, 300.0);
-    position -= sin(windOffset) * 8.0;
+    float3 p = TransformObjectToWorld(positionOS) - sin(windOffset) * 8.0;
+    float4 weather = SAMPLE_TEXTURE3D_LOD(_NubisNoiseTex, sampler_NubisNoiseTex,
+        float3(p.x / 620.0 + 0.23, 0.17, p.z / 620.0 + 0.41), 0);
+    float4 crowns = SAMPLE_TEXTURE3D_LOD(_NubisNoiseTex, sampler_NubisNoiseTex,
+        float3(p.x / 210.0 + 0.61, 0.37, p.z / 210.0 + 0.09), 0);
+    float4 shape = SAMPLE_TEXTURE3D_LOD(_NubisNoiseTex, sampler_NubisNoiseTex,
+        p / 150.0 + float3(0.23, 0.17, 0.41), 0);
+    float4 detail = SAMPLE_TEXTURE3D_LOD(_NubisNoiseTex, sampler_NubisNoiseTex,
+        p / 42.0 + float3(0.61, 0.37, 0.09), 0);
 
-    float4 shapeNoise = SAMPLE_TEXTURE3D_LOD(
-        _NubisNoiseTex, sampler_NubisNoiseTex,
-        position / 120.0 + float3(0.23, 0.17, 0.41), 0);
-    float4 detailNoise = SAMPLE_TEXTURE3D_LOD(
-        _NubisNoiseTex, sampler_NubisNoiseTex,
-        position / 48.0 + float3(0.61, 0.37, 0.09), 0);
-    float detailFbm = dot(detailNoise.gba, float3(0.625, 0.25, 0.125));
-    float2 weatherWarp = (shapeNoise.gb - 0.5) * 8.0;
-    float result = 0.0;
+    // Regional weather raises/lowers the entire deck; smaller crowns share its base.
+    float topHeight = 8.0 + (weather.r - 0.64) * 54.0
+        + smoothstep(0.08, 0.94, crowns.g) * 16.0;
+    float upperDepth = (topHeight - p.y) / 14.0;
+    float billow = (shape.r - 0.66) * 2.4 + (shape.g - 0.46) * 1.1;
+    float body = saturate(upperDepth + billow);
 
-    [unroll]
-    for (int group = 0; group < 5; group++)
-    {
-        float2 center = group == 0 ? float2(-65, -60)
-            : group == 1 ? float2(48, -45)
-            : group == 2 ? float2(-36, 28)
-            : group == 3 ? float2(66, 65) : float2(-75, 82);
-        float2 radius = group == 0 ? float2(53, 48)
-            : group == 1 ? float2(50, 45)
-            : group == 2 ? float2(62, 56)
-            : group == 3 ? float2(64, 61) : float2(53, 56);
-        float baseHeight = group == 1 ? -21.0 : -25.0;
-        float topHeight = group == 0 ? 52.0 : group == 1 ? 42.0
-            : group == 2 ? 56.0 : group == 3 ? 48.0 : 43.0;
-        float height = (position.y - baseHeight) / (topHeight - baseHeight);
-        float heightProfile = smoothstep(0.0, 0.085, height)
-            * (1.0 - smoothstep(0.72, 1.0, height));
-
-        // Upper cross-sections contract into towers. Bases remain broad and soft.
-        float towerWidth = lerp(1.08, 0.82, smoothstep(0.28, 1.0, height));
-        float footprint = length((position.xz + weatherWarp - center) / radius) / towerWidth;
-        float coverage = 1.0 - smoothstep(0.24, 1.0, footprint);
-        coverage *= lerp(0.96, 0.82, smoothstep(0.35, 1.0, height));
-
-        // Cellular modulation breaks smooth large envelopes into connected billows.
-        float baseShape = lerp(RemapCloudDensity(shapeNoise.r, 0.24), shapeNoise.g, 0.35);
-        float shape = RemapCloudDensity(baseShape * heightProfile, 1.0 - coverage);
-        // Remapping preserves dense cores while fine cellular detail erodes edges.
-        float erosion = lerp(detailFbm, 1.0 - detailFbm, saturate(height * 4.0));
-        shape = RemapCloudDensity(shape, erosion * 0.24);
-        float interiorProfile = lerp(0.82, 1.18, smoothstep(0.05, 0.62, height));
-        result = max(result, smoothstep(0.0, 0.18, shape) * interiorProfile);
-    }
-
-    return _Density * _Coverage * result;
+    // Small shallow rifts interrupt the upper surface without splitting the deck.
+    float rift = smoothstep(0.72, 0.91, weather.g)
+        * smoothstep(0.58, 0.76, crowns.r);
+    body = saturate(body - rift * 0.45 * (1.0 - saturate(upperDepth)));
+    float erosion = dot(1.0 - detail.gba, float3(0.625, 0.25, 0.125));
+    body = saturate((body - erosion * 0.20) / max(1.0 - erosion * 0.20, 0.001));
+    float surface = smoothstep(0.0, 0.25, body);
+    // Retain a connected lower body instead of isolated puffs and floating balls.
+    float lowerBody = 1.0 - smoothstep(topHeight - 25.0, topHeight - 16.0, p.y);
+    float baseFade = smoothstep(-38.0, -28.0, p.y);
+    return _Density * _Coverage * max(surface, lowerBody) * baseFade;
 }
 #endif
