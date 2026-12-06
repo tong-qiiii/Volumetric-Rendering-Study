@@ -15,7 +15,10 @@ public sealed class SunsetSeaLighting : MonoBehaviour
         Color[] sunlight = {new Color(1,.87f,.67f), new Color(1,.45f,.20f), new Color(.53f,.45f,.72f)};
         float[] energy = {.65f,.55f,.08f};
         sun.transform.rotation = Quaternion.Euler(elevation[phase], -165, 0);
-        sun.color = sunlight[phase]; sun.intensity = energy[phase];
+        // The old residual below-horizon light becomes an artificial bright spot
+        // with a narrow Mie forward peak. Fade direct sunlight across the horizon.
+        float visibleSun = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-0.5f, 0.5f, elevation[phase]));
+        sun.color = sunlight[phase]; sun.intensity = energy[phase] * visibleSun;
         var material = clouds.sharedMaterial;
         material.SetColor("_SkyFillColor", phase==2 ? new Color(.32f,.38f,.69f) : new Color(.55f,.66f,.9f));
         material.SetFloat("_SkyFillStrength", phase==2 ? .24f : .38f);

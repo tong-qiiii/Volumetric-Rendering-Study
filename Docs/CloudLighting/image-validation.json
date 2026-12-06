@@ -7,37 +7,37 @@
   "mask": "y=280..569; baseline vs cloud-off RGB absolute difference sum >6",
   "cloudMaskPixels": 323451.0,
   "meanLinearizedPngLuminance": {
+    "Baseline": 0.14011884677783748,
     "Multiple": 0.23184916515583492,
-    "PhaseOnly": 0.15100078792861832,
-    "Baseline": 0.14011884677783748
+    "PhaseOnly": 0.15100078792861832
   },
   "meanAbsoluteRgbDifferenceFromBaseline": {
-    "PhaseOnly": 0.01946658465891904,
-    "Multiple": 0.08589348412390026
+    "Multiple": 0.08589348412390026,
+    "PhaseOnly": 0.01946658465891904
   },
   "fractionWithAnyChannelAtLeast254": {
+    "Baseline": 0.0,
     "Multiple": 0.002835050749572578,
-    "PhaseOnly": 0.0004730237346615098,
-    "Baseline": 0.0
+    "PhaseOnly": 0.0004730237346615098
   },
   "deck": {
-    "ignoreDepthVsOffChangedPixels": 52000,
-    "normalVsOffChangedPixels": 0,
     "rectangle": [
       200,
       590,
       800,
       65
-    ]
+    ],
+    "ignoreDepthVsOffChangedPixels": 52000,
+    "normalVsOffChangedPixels": 0
   },
   "ridge": {
-    "ignoreDepthVsOffChangedPixels": 800,
-    "normalVsOffChangedPixels": 0,
     "rectangle": [
       1250,
       380,
       20,
       40
-    ]
+    ],
+    "ignoreDepthVsOffChangedPixels": 800,
+    "normalVsOffChangedPixels": 0
   }
 }

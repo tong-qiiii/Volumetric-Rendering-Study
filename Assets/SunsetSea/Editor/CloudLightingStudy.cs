@@ -76,6 +76,7 @@ public static class CloudLightingStudy
                 "Fixed view/light/sky budgets: 192/8/3; density=0.095; frozen noise; unchanged sky/sun input. Common ACES tone mapping, fixed exposure=0 EV in every model.\n" +
                 "Droplet diameter=10um; albedo=1; a=0.45; b=0.60; phase retention=0.45; sun trace retains existing 100m cap.\n" +
                 "Angles images 01/02/03 = front/side/back lighting; elevation=4deg; azimuth=15/-75/-165deg; same camera.\n" +
+                "All models share a horizon fade of direct sunlight across -0.5..+0.5deg; the -6deg after-sunset preset has zero direct sunlight.\n" +
                 "Density SHA256=" + densityBefore + "\nScene SHA256=" + sceneBefore + "\n" +
                 "Unity=" + Application.unityVersion + "; GPU=" + SystemInfo.graphicsDeviceName);
             File.WriteAllText(Output + "complete.txt", DateTime.UtcNow.ToString("o"));
