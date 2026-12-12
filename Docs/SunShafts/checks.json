@@ -1,0 +1,22 @@
+{
+  "legacy_vs_archive": 0,
+  "legacy_max_channel_diff": 0,
+  "sky": 0,
+  "shaft_mean_rgb_gain": [
+    52.71,
+    30.52,
+    16.06
+  ],
+  "low_view": 308641,
+  "sunset": 191158,
+  "wind_response": 145374,
+  "alternate_view": 195399,
+  "dusk": 0,
+  "day": 18185,
+  "return": 0,
+  "empty": 0,
+  "ridge": 0,
+  "ignore_depth": 800,
+  "parapet": 0,
+  "highlight_clipping": 0.0
+}

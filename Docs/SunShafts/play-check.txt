@@ -1,0 +1,7 @@
+Unity Play mode / queued Input System keyboard events
+Start mode=4 strength=3.2 ready=1 sun=0.55 builds=1
+F8 mode=4 strength=0 ready=0 sun=0.55 builds=1
+F8 mode=4 strength=3.2 ready=1 sun=0.55 builds=1
+Digit3 mode=4 strength=3.2 ready=0 sun=0 builds=1
+Digit2 mode=4 strength=3.2 ready=1 sun=0.55 builds=2
+F4 mode=5 strength=3.2 ready=0 sun=0.55 builds=2

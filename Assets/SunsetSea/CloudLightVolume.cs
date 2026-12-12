@@ -48,7 +48,59 @@ public sealed class CloudLightVolume : System.IDisposable
         sky.SetFloat("_SkyViewBlend",blend);
         clouds.SetFloat("_SkyViewBlend",blend);
     }
-    RenderTexture field, scratch;
+    RenderTexture field, scratch, visibility;
+    int shaftBuild = -1;
+    public int ShaftBuildCount { get; private set; }
+
+    void BindShafts(Material m,Vector3 sun)
+    {
+        if(sun.y<=0 || sun.y>.95f || lastInput.x<=0 || lastInput.y<=0 || m.GetFloat("_BeamStrength")<=0 ||
+            !SystemInfo.SupportsRandomWriteOnRenderTextureFormat(RenderTextureFormat.RHalf))return;
+        if(!visibility || !visibility.IsCreated())
+        {
+            Free(visibility);
+            visibility=new RenderTexture(384,128,0,RenderTextureFormat.RHalf,RenderTextureReadWrite.Linear)
+            {
+                dimension=TextureDimension.Tex3D,volumeDepth=160,enableRandomWrite=true,
+                filterMode=FilterMode.Bilinear,wrapMode=TextureWrapMode.Clamp,
+                hideFlags=HideFlags.HideAndDontSave,name="Cloud solar visibility"
+            };
+            if(!visibility.Create())return;
+            shaftBuild=-1;
+        }
+        float h=new Vector2(sun.x,sun.z).magnitude;
+        var axis=new Vector4(sun.x/h,sun.z/h,sun.y/h,1/h);
+        if(shaftBuild!=RebuildCount)
+        {
+            int kernel=shader.FindKernel("BeamVisibility");
+            shader.SetVector("_BeamAxis",axis);
+            shader.SetMatrix("_BeamWorldToVolume",lastVolume.inverse);
+            shader.SetFloat("_Scale",lastInput.x);
+            shader.SetFloat("_Amount",lastInput.y);
+            shader.SetFloat("_Detail",lastInput.z);
+            shader.SetFloat("_SunExtinction",lastExtinction);
+            shader.SetTexture(kernel,"_NubisNoiseTex",lastNoise);
+            var raw = RenderTexture.GetTemporary(visibility.descriptor);
+            try
+            {
+                raw.filterMode=FilterMode.Bilinear;
+                raw.wrapMode=TextureWrapMode.Clamp;
+                shader.SetTexture(kernel,"_Visibility",raw);
+                shader.Dispatch(kernel,48,16,1);
+                int filter=shader.FindKernel("BeamContrast");
+                shader.SetTexture(filter,"_RawLight",raw);
+                shader.SetTexture(filter,"_Visibility",visibility);
+                shader.Dispatch(filter,48,16,40);
+                shaftBuild=RebuildCount;
+                ShaftBuildCount++;
+            }
+            finally { RenderTexture.ReleaseTemporary(raw); }
+        }
+        m.SetTexture("_SunVisibility",visibility);
+        m.SetVector("_BeamAxis",axis);
+        m.SetFloat("_BeamReady",1);
+    }
+
     Vector3 lastSun;
     Matrix4x4 lastVolume;
     Vector4 lastInput;
@@ -74,6 +126,7 @@ public sealed class CloudLightVolume : System.IDisposable
         var m=clouds.sharedMaterial;
         if(!m || !m.HasProperty("_FieldReady"))return;
         m.SetFloat("_FieldReady",0);
+        m.SetFloat("_BeamReady",0);
         if(Mathf.RoundToInt(m.GetFloat("_CloudLightingMode"))!=4 || m.GetFloat("_NubisShape")<0.5f
             || !SystemInfo.supportsComputeShaders || !SystemInfo.SupportsRandomWriteOnRenderTextureFormat(RenderTextureFormat.ARGBHalf))return;
         var noise=m.GetTexture("_NubisNoiseTex");
@@ -113,6 +166,7 @@ public sealed class CloudLightVolume : System.IDisposable
         }
         m.SetTexture("_LightField",field);
         m.SetFloat("_FieldReady",1);
+        BindShafts(m,direction);
     }
 
     void Step(int kernel)
@@ -129,5 +183,11 @@ public sealed class CloudLightVolume : System.IDisposable
         rt.Release();
         if(Application.isPlaying)Object.Destroy(rt);else Object.DestroyImmediate(rt);
     }
-    public void Dispose(){Free(skyView);skyView=null;Free(field);Free(scratch);field=null;scratch=null;}
+    public void Dispose()
+    {
+        Free(visibility); visibility=null;
+        Free(skyView); skyView=null;
+        Free(field); field=null;
+        Free(scratch); scratch=null;
+    }
 }

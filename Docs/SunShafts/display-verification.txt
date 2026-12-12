@@ -1,0 +1,16 @@
+01-lower-off: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
+02-lower-on: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
+03-before: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
+04-after: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
+05-wind-off: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
+06-wind-on: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
+07-sun-off: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
+08-sun-on: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
+09-dusk-off: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.07537842
+10-dusk-on: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.07537842
+11-day-off: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
+12-day-on: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
+13-sunset-return: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
+14-unclipped: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
+15-empty-off: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
+16-empty-on: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992

@@ -47,6 +47,7 @@ Material:
     - _CloudBillow: 0.7
     - _CloudBounce: 0.4
     - _CloudLightingMode: 4
+    - _BeamStrength: 3.2
     - _CloudSculpt: 3
     - _RefineView: 2
     - _CloudTop: 0.9

@@ -1,0 +1,6 @@
+6000.6.0f1 / NVIDIA GeForce RTX 4070 Laptop GPU
+1280x720; frozen wind; ACES 0 EV; same saved camera. Base 192 view / 8 solar / 3 sky.
+Sunset 4 degrees. Shaft strength 3.2. Integrated view, HG-Draine, 3D transport and sky LUT.
+01/02 low view (0,32,16), pitch 0 yaw 12. 03/04 saved camera. 05/06 moved wind. 07/08 second camera (0,39.2,-4), pitch 0 yaw 12.
+09/10 dusk, 11/12 day, 13 sunset return, 14 ignore depth, 15/16 no density.
+Visibility readiness and reuse across camera and wind changes verified.

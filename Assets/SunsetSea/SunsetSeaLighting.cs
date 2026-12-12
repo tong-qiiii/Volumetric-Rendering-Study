@@ -10,6 +10,7 @@ public sealed class SunsetSeaLighting : MonoBehaviour
     public Material sky;
     Material cloudInstance, skyInstance;
     int phase = 1;
+    float shaftStrength=1;
     static readonly string[] modes={"Double HG","HG-Draine + bounce","Octaves","Beer-Powder","3D transport","Single HG-Draine"};
     public readonly CloudLightVolume transport = new CloudLightVolume();
     [System.NonSerialized] public bool skyLookup=true;
@@ -24,6 +25,7 @@ public sealed class SunsetSeaLighting : MonoBehaviour
         if(Application.isPlaying && cloudInstance && clouds && clouds.sharedMaterial)
         {
             clouds.sharedMaterial.SetFloat("_FieldReady",0);
+            clouds.sharedMaterial.SetFloat("_BeamReady",0);
             clouds.sharedMaterial.SetFloat("_SkyViewBlend",0);
             if(skyInstance)skyInstance.SetFloat("_SkyViewBlend",0);
         }
@@ -85,6 +87,13 @@ public sealed class SunsetSeaLighting : MonoBehaviour
             var mat=clouds.sharedMaterial;
             mat.SetFloat("_RefineView",mat.GetFloat("_RefineView")>1.5f?1:2);
         }
+        if(keys.f8Key.wasPressedThisFrame)
+        {
+            var mat=clouds.sharedMaterial;
+            float current=mat.GetFloat("_BeamStrength");
+            if(current>0)shaftStrength=current;
+            mat.SetFloat("_BeamStrength",current>0 ? 0 : shaftStrength);
+        }
         if(keys.f3Key.wasPressedThisFrame)
         {
             var shadows=GetComponent<SunsetCloudShadows>();
@@ -103,6 +112,10 @@ public sealed class SunsetSeaLighting : MonoBehaviour
         string grid=sampling>2.5f ? "Midpoint" : sampling>1.5f ? "Integrated x2" : "Legacy";
         GUI.Label(new Rect(16,70,900,26),"F4 Lighting: "+label+"    F5 Shape: "+shapeName+
             "    F6 Sky LUT: "+(mat.GetFloat("_SkyViewBlend")>0?"ON":"OFF")+"    F7 Sampling: "+grid);
+        string shafts=mat.GetFloat("_BeamStrength")<=0 ? "OFF" :
+            mat.GetFloat("_BeamReady")>.5f ? "ON" :
+            sun.intensity<=0 ? "No sunlight" : mode!=4 ? "Select 3D transport" : "Unavailable";
+        GUI.Label(new Rect(16,95,600,26),"F8 Sun shafts: "+shafts);
         GUI.Label(new Rect(16,45,750,26),"1 Before sunset    2 Sunset    3 After sunset"+
             (shadows ? "    F3 Cloud shadows "+(shadows.shadowsEnabled ? "ON" : "OFF") : ""));
     }

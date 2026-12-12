@@ -1,4 +1,6 @@
 #pragma kernel Seed
+#pragma kernel BeamVisibility
+#pragma kernel BeamContrast
 #pragma kernel Illuminate
 #pragma kernel Gather
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
@@ -44,6 +46,32 @@ void Illuminate(uint3 id:SV_DispatchThreadID)
     _Next[id]=float4(sigma,0,sun*_Albedo,sun);
 }
 
+// Light-space coordinates are horizontal offset, height at s=0 and
+// horizontal distance s along the sun. Accumulate from the sun towards the viewer.
+RWTexture3D<float> _Visibility;
+float4 _BeamAxis;
+float4x4 _BeamWorldToVolume;
+[numthreads(8,8,1)]
+void BeamVisibility(uint3 id:SV_DispatchThreadID)
+{
+    float u=(id.x+.5)*.75-144.0;
+    float v=(id.y+.5)*.75-32.0;
+    float2 side=float2(_BeamAxis.y,-_BeamAxis.x);
+    float T=1;
+    [loop] for(int i=159;i>=0;i--)
+    {
+        float s=(i+.5)*2.0-32.0;
+        float2 xz=_BeamAxis.xy*s+side*u;
+        float3 p=float3(xz.x,v+_BeamAxis.z*s,xz.y);
+        float sigma=0;
+        if(all(abs(mul(_BeamWorldToVolume,float4(p,1)).xyz)<.5) && T>.0001)
+            sigma=NubisCloudDensityWS(p,0,_Scale,_Amount,_Detail);
+        float halfT=exp(-sigma*_BeamAxis.w*_SunExtinction);
+        _Visibility[uint3(id.xy,i)]=T*halfT;
+        T*=halfT*halfT;
+    }
+}
+
 // Equal solid-angle weights on the twelve vertices of an icosahedron.
 // Use the isotropic angular moment for transport between successive collisions.
 static const float A=0.525731112, B=0.850650808;
@@ -76,4 +104,26 @@ void Gather(uint3 id:SV_DispatchThreadID)
     }
     incoming/=12.0;
     _Next[id]=float4(local.r,local.g+incoming,incoming*_Albedo,local.a);
+}
+
+
+// Filter the direct-light field once per sun/shape change. Broad skylight is
+// already provided by the sky LUT. The angular contrast weight isolates light
+// streaming through a gap from a uniformly sunlit region.
+Texture3D<float> _RawLight;
+SamplerState sampler_RawLight;
+[numthreads(8,8,4)]
+void BeamContrast(uint3 id : SV_DispatchThreadID)
+{
+    float3 uvw=(id+.5)/float3(384,128,160);
+    float lit=_RawLight[id];
+    float mean=0;
+    [unroll] for(int n=0;n<8;n++)
+    {
+        float angle=n*2.3999632;
+        float2 offset=(4.0+n*.72)*float2(cos(angle)/288.0,sin(angle)/96.0);
+        mean+=_RawLight.SampleLevel(sampler_RawLight,uvw+float3(offset,0),0);
+    }
+    float isolation=smoothstep(.24,.89,1-mean*.125);
+    _Visibility[id]=lit*lit*isolation*isolation;
 }

@@ -33,6 +33,10 @@ Shader "Custom/VolumetricFog"
         [Enum(LegacyDoubleHG,0,MiePhase,1,Octaves,2,BeerPowder,3,LightVolume,4,SingleMie,5)] _CloudLightingMode ("Cloud Lighting Model", Float) = 0
         [Enum(Original,0,Peaked,1,CloudBanks,2,DetailedBanks,3)] _CloudSculpt ("Cloud shape", Float) = 0
         [Enum(Uniform,0,Near,1,Integrated,2,Midpoint,3)] _RefineView ("Ray integration", Float) = 0
+        _BeamStrength ("Sun shaft strength", Range(0,6)) = 0
+        [HideInInspector] _SunVisibility ("Direct light in air", 3D) = "" {}
+        [HideInInspector] _BeamAxis ("Light space", Vector) = (0,1,0,1)
+        [HideInInspector] _BeamReady ("Visibility ready", Float) = 0
         [HideInInspector] _LightField ("Cloud transport", 3D) = "" {}
         [HideInInspector] _FieldReady ("Light volume ready", Float) = 0
         _MieDiameter ("Mean Droplet Diameter (micrometres)", Range(5,50)) = 10
@@ -107,6 +111,8 @@ Shader "Custom/VolumetricFog"
                 float3 positionWS : TEXCOORD0;
             };
 
+            TEXTURE3D(_SunVisibility);
+            SAMPLER(sampler_SunVisibility);
             TEXTURE3D(_LightField);
             SAMPLER(sampler_LightField);
             TEXTURE3D(_CumulusDensityTex);
@@ -141,6 +147,8 @@ Shader "Custom/VolumetricFog"
                 float _PhaseBlend;
                 float _CloudLightingMode;
                 float _CloudSculpt, _FieldReady, _SkyViewBlend, _RefineView;
+                float4 _BeamAxis;
+                float _BeamStrength, _BeamReady;
                 float _MieDiameter;
                 float _ScatteringAlbedo;
                 float _MSContribution;
@@ -468,6 +476,9 @@ Shader "Custom/VolumetricFog"
                     float gridScale = max(2.0*_ProjectionParams.z,exit);
                     growth = exp2(log2(1.0+gridScale/45.0)/sampleCount);
                 }
+                bool shafts = useField && _BeamReady>0.5 && _BeamStrength>0.0 && mainLight.direction.y>0;
+                float3 beamOrigin = originWS - sin(windOffset+_CloudWindPhase.xyz)*8.0;
+                float beamEnergy=0;
                 float boundary = 0.0;
                 [loop]
                 for (int i = 0; i < sampleCount; i++)
@@ -495,6 +506,26 @@ Shader "Custom/VolumetricFog"
                         float d = SampleDensity(pointOS,windOffset,true);
                         sum += d;
                         moment += d*t;
+                    }
+                    // Clear air contributes even when cloud density is zero.
+                    // The same depth-clipped cell and front-to-back attenuation
+                    // keep rays behind opaque terrain and dense cloud out of view.
+                    if (shafts)
+                    {
+                        float dist = start+.5*stepLength;
+                        float3 p = beamOrigin + rayDir*dist;
+                        float s=dot(p.xz,_BeamAxis.xy);
+                        float u=dot(p.xz,float2(_BeamAxis.y,-_BeamAxis.x));
+                        float v=p.y-s*_BeamAxis.z;
+                        float3 uvw=float3((u+144.0)/288.0,(v+32.0)/96.0,(s+32.0)/320.0);
+                        float fade=smoothstep(4.0,32.0,dist)*(1-smoothstep(130.0,220.0,dist))
+                            *smoothstep(0.0,0.06,min(min(uvw.y,1.0-uvw.y),min(uvw.z,.5-abs(uvw.x-.5))));
+                        if(fade>0)
+                        {
+                            float lit=SAMPLE_TEXTURE3D_LOD(_SunVisibility,sampler_SunVisibility,uvw,0).r;
+                            float haze=exp(-max(p.y-24.0,0.0)*.035-dist*.006);
+                            beamEnergy+=fade*transmittance*exp(-.5*sum/parts*stepLength)*lit*haze*stepLength;
+                        }
                     }
                     if (sum<=0) continue;
                     float density = sum/parts;
@@ -571,6 +602,11 @@ Shader "Custom/VolumetricFog"
                     accumulatedColor = ApplyAerialPerspective(accumulatedColor,opacity,distance,rayDir,
                         originWS.y,_AerialDensity,_AerialExtinctionRGB.rgb,_AerialStart,_AerialScaleHeight,
                         _AerialHorizon.rgb,_AerialZenith.rgb,_AerialSunDirection.xyz,_AerialSunColor.rgb);
+                }
+                if (shafts)
+                {
+                    float aerosol=RelativeHenyeyGreenstein(cosTheta,.72);
+                    accumulatedColor+=beamEnergy*_BeamStrength*.013*aerosol*sunColor;
                 }
                 return half4(accumulatedColor, opacity);
             }

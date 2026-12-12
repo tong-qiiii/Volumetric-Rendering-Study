@@ -8,7 +8,7 @@ using UnityEngine.Rendering;
 
 public static class CloudTransportStudy
 {
-    enum Study { Transport, Banks, Detail }
+    enum Study { Transport, Banks, Detail, Shafts }
 
     [MenuItem("Cloud Study/Capture Cloud Transport")]
     public static void Run() => Capture("Docs/CloudTransport/",Study.Transport);
@@ -18,6 +18,67 @@ public static class CloudTransportStudy
 
     [MenuItem("Cloud Study/Capture Cloud Detail")]
     public static void CaptureDetail() => Capture("Docs/CloudDetail/",Study.Detail);
+
+    [MenuItem("Cloud Study/Capture Sun Shafts")]
+    public static void CaptureShafts() => Capture("Docs/SunShafts/",Study.Shafts);
+
+    static void ShaftSequence(Camera camera, SunsetSeaLighting lighting, Material mat,
+        Action<string,int,float> shot, string folder)
+    {
+        mat.SetFloat("_RefineView",2);
+        lighting.skyLookup=true;
+        lighting.SetPhase(1);
+        float strength=mat.GetFloat("_BeamStrength");
+        if(strength<=0)throw new Exception("Set a positive sun shaft strength on the cloud material.");
+        void Take(string name,bool enabled,int shape=3)
+        {
+            mat.SetFloat("_BeamStrength",enabled ? strength : 0);
+            shot(name,4,shape);
+            bool expected=enabled && lighting.sun.intensity>0 && mat.GetFloat("_Density")>0;
+            if((mat.GetFloat("_BeamReady")>.5f)!=expected)
+                throw new Exception("Unexpected visibility state for "+name);
+        }
+        var t=camera.transform;
+        var position=t.position;
+        var rotation=t.rotation;
+        t.SetPositionAndRotation(new Vector3(0,32,16),Quaternion.Euler(0,12,0));
+        Take("01-lower-off",false);
+        Take("02-lower-on",true);
+        t.SetPositionAndRotation(position,rotation);
+        Take("03-before",false);
+        Take("04-after",true);
+        int builds=lighting.transport.ShaftBuildCount;
+        mat.SetVector("_CloudWindPhase",new Vector4(1.2f,0,.6f,0));
+        Take("05-wind-off",false);
+        Take("06-wind-on",true);
+        mat.SetVector("_CloudWindPhase",Vector4.zero);
+        t.SetPositionAndRotation(new Vector3(0,39.2f,-4),Quaternion.Euler(0,12,0));
+        Take("07-sun-off",false);
+        Take("08-sun-on",true);
+        t.SetPositionAndRotation(position,rotation);
+        if(lighting.transport.ShaftBuildCount!=builds)
+            throw new Exception("Unexpected shaft rebuild after changing camera or wind.");
+        lighting.SetPhase(2);
+        Take("09-dusk-off",false);
+        Take("10-dusk-on",true);
+        lighting.SetPhase(0);
+        Take("11-day-off",false);
+        Take("12-day-on",true);
+        lighting.SetPhase(1);
+        Take("13-sunset-return",true);
+        if(lighting.transport.ShaftBuildCount!=builds+2)throw new Exception("Stale solar visibility");
+        mat.EnableKeyword("FOG_VALIDATE_IGNORE_DEPTH");
+        Take("14-unclipped",true);
+        mat.DisableKeyword("FOG_VALIDATE_IGNORE_DEPTH");
+        mat.SetFloat("_Density",0);
+        Take("15-empty-off",false);
+        Take("16-empty-on",true);
+        File.AppendAllText(folder+"conditions.txt",
+            $"Sunset 4 degrees. Shaft strength {strength}. Integrated view, HG-Draine, 3D transport and sky LUT.\n"+
+            "01/02 low view (0,32,16), pitch 0 yaw 12. 03/04 saved camera. 05/06 moved wind. 07/08 second camera (0,39.2,-4), pitch 0 yaw 12.\n"+
+            "09/10 dusk, 11/12 day, 13 sunset return, 14 ignore depth, 15/16 no density.\n"+
+            "Visibility readiness and reuse across camera and wind changes verified.\n");
+    }
 
     static void DetailSequence(Camera camera, SunsetSeaLighting lighting, Material mat,
         Action<string,int,float> shot, string folder)
@@ -99,6 +160,7 @@ public static class CloudTransportStudy
             RenderSettings.sun=lighting.sun;
             lighting.sky=sky;RenderSettings.skybox=sky;
             mat.SetFloat("_NoiseSpeed",0);
+            if(study!=Study.Shafts)mat.SetFloat("_BeamStrength",0);
             mat.SetFloat("_RefineView",0);
             mat.SetVector("_CloudWindPhase",Vector4.zero);
             mat.SetFloat("_ViewSteps",192);
@@ -117,7 +179,8 @@ public static class CloudTransportStudy
             }
             if(study!=Study.Transport)
             {
-                if(study==Study.Detail) DetailSequence(camera,lighting,mat,Shot,folder);
+                if(study==Study.Shafts) ShaftSequence(camera,lighting,mat,Shot,folder);
+                else if(study==Study.Detail) DetailSequence(camera,lighting,mat,Shot,folder);
                 else
                 {
                     mat.SetFloat("_RefineView",1);

@@ -116,6 +116,7 @@ public static class SunsetSeaBuilder
         {
             // Preserve the original controls for historical comparison menus.
             lighting.skyLookup=false;
+            mat.SetFloat("_BeamStrength",0);
             mat.SetFloat("_CloudSculpt",0);
             mat.SetFloat("_RefineView",0);
             mat.SetFloat("_CloudLightingMode",2);
