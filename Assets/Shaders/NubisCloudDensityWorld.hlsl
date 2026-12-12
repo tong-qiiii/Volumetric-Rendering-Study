@@ -3,7 +3,7 @@
 
 // A connected stratocumulus deck, inspired by Nubis coverage/height/detail modeling.
 // World-space sampling keeps billows round when the volume bounds are extended.
-float NubisCloudDensityWS(float3 positionWS, float3 windOffset, float densityScale, float coverage, float sculpt)
+float LegacyCloudDensityWS(float3 positionWS, float3 windOffset, float densityScale, float coverage, float sculpt)
 {
     float3 p = positionWS - sin(windOffset) * 8.0;
     float4 weather = SAMPLE_TEXTURE3D_LOD(_NubisNoiseTex, sampler_NubisNoiseTex,
@@ -59,5 +59,52 @@ float NubisCloudDensityWS(float3 positionWS, float3 windOffset, float densitySca
     float lowerBody = 1.0 - smoothstep(topHeight - 25.0, topHeight - 16.0, p.y);
     float baseFade = smoothstep(-38.0, -28.0, p.y);
     return densityScale * coverage * max(surface, lowerBody) * baseFade;
+}
+
+// Local vertical growth is controlled by a broad bank. Sample actual 3D
+// cell distances for the crowns instead of lifting a 2D slice into peaks.
+float RoundCloudCell(float invertedDistance)
+{
+    float d = 1.0 - invertedDistance;
+    return 1.0 - smoothstep(0.025, 0.62, d*d);
+}
+
+float CloudBank(float3 p)
+{
+    // decorrelate the bank and the overlying curls
+    float4 region = SAMPLE_TEXTURE3D_LOD(_NubisNoiseTex,sampler_NubisNoiseTex,
+        float3(p.x/810.0+0.23,0.17,p.z/810.0+0.41),0);
+    float4 bank = SAMPLE_TEXTURE3D_LOD(_NubisNoiseTex,sampler_NubisNoiseTex,
+        float3((0.8*p.x+0.6*p.z)/463.0+0.62,0.52,(0.8*p.z-0.6*p.x)/463.0+0.35),0);
+    float4 flow = SAMPLE_TEXTURE3D_LOD(_NubisNoiseTex,sampler_NubisNoiseTex,p/272.0+float3(.23,.17,.41),0);
+    float3 q = p + (float3(flow.g,flow.r,flow.b)-float3(.48,.67,.48))*float3(9,12,6);
+    float4 billow = SAMPLE_TEXTURE3D_LOD(_NubisNoiseTex,sampler_NubisNoiseTex,q/252.0+float3(.61,.37,.09),0);
+    float4 lobes = SAMPLE_TEXTURE3D_LOD(_NubisNoiseTex,sampler_NubisNoiseTex,q/113.0+float3(.47,.11,.71),0);
+    float4 curls = SAMPLE_TEXTURE3D_LOD(_NubisNoiseTex,sampler_NubisNoiseTex,
+        (q+(lobes.gba-.48)*2.0)/52.0+float3(.17,.83,.64),0);
+    float4 edge = SAMPLE_TEXTURE3D_LOD(_NubisNoiseTex,sampler_NubisNoiseTex,p/27.0+float3(.31,.09,.71),0);
+
+    float growth = smoothstep(.525,.79,region.r*.58+bank.r*.42);
+    float base = 7.0+(region.r-.67)*42.0+(bank.r-.67)*36.0;
+    float broad = (RoundCloudCell(billow.g)-.46)*13.0+(flow.r-.67)*32.0;
+    float lobesHeight = (RoundCloudCell(lobes.g)-.46)*6.0+(lobes.r-.67)*13.0;
+    float curlsHeight = (RoundCloudCell(curls.g)-.46)*3.2+(curls.r-.67)*8.0
+        + (RoundCloudCell(edge.g)-.46)*1.35+(edge.r-.67)*3.7;
+    // A broad depression in the deck below the lookout keeps foreground
+    // cloudlets below the parapet. It moves with the field, not the viewer.
+    float hollow = 13.0*(1.0-smoothstep(32.0,100.0,length(p.xz)));
+    float height = base + growth*6.0 + (.45+.67*growth)*broad
+        + 1.27*lobesHeight + 1.52*curlsHeight - hollow;
+    return smoothstep(-2.6,3.8,height-p.y)*smoothstep(-38.0,-28.0,p.y);
+}
+
+float NubisCloudDensityWS(float3 positionWS, float3 windOffset, float densityScale, float coverage, float sculpt)
+{
+    float density = 0.0;
+    [branch] if (sculpt > 1.5)
+        density = densityScale * coverage * CloudBank(positionWS - sin(windOffset) * 8.0);
+    else
+        density = LegacyCloudDensityWS(positionWS, windOffset, densityScale, coverage, sculpt);
+    return density;
 }
 #endif

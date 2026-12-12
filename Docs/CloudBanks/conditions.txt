@@ -1,0 +1,4 @@
+6000.6.0f1 / NVIDIA GeForce RTX 4070 Laptop GPU
+1280x720; frozen wind; ACES 0 EV; same saved camera. 192 view / 8 solar / 3 sky.
+03-04 elevated camera (0,55,12), pitch 10. All pairs use identical lighting, sky LUT and sampling.
+Lighting mode 4. Separate volumes for the two density models. Wind reuses the field.

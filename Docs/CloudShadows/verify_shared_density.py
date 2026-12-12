@@ -14,7 +14,10 @@ expected = expected.replace("TransformObjectToWorld(positionOS)", "positionWS")
 expected = expected.replace("_Density * _Coverage", "densityScale * coverage")
 shared = (root / "Assets/Shaders/NubisCloudDensityWorld.hlsl").read_text(encoding="utf-8-sig")
 # At sculpt=0 the two opt-in detail blocks are skipped and lerp selects its first term.
-baseline = shared.replace("float coverage, float sculpt)", "float coverage)")
+legacy = shared[:shared.index("float RoundCloudCell(")] + "#endif"
+assert "density = LegacyCloudDensityWS(positionWS, windOffset, densityScale, coverage, sculpt);" in shared
+assert "CloudBank(positionWS - sin(windOffset) * 8.0)" in shared
+baseline = legacy.replace("LegacyCloudDensityWS(", "NubisCloudDensityWS(").replace("float coverage, float sculpt)", "float coverage)")
 baseline, blocks = re.subn(r"    if \(sculpt > 0\.001\)\n    \{.*?\n    \}\n", "", baseline, flags=re.S)
 baseline = baseline.replace("lerp(smoothstep(0.0,0.25,body),body,sculpt)", "smoothstep(0.0, 0.25, body)")
 def code(text):

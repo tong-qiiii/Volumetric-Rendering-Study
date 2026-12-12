@@ -8,13 +8,17 @@ using UnityEngine.Rendering;
 
 public static class CloudTransportStudy
 {
-    const string Folder="Docs/CloudTransport/";
     [MenuItem("Cloud Study/Capture Cloud Transport")]
-    public static void Run()
+    public static void Run() => Capture("Docs/CloudTransport/",false);
+
+    [MenuItem("Cloud Study/Capture Cloud Banks")]
+    public static void CaptureBanks() => Capture("Docs/CloudBanks/",true);
+
+    static void Capture(string folder,bool compareBanks)
     {
-        Directory.CreateDirectory(Folder);
-        File.Delete(Folder+"complete.txt");
-        File.Delete(Folder+"error.txt");
+        Directory.CreateDirectory(folder);
+        File.Delete(folder+"complete.txt");
+        File.Delete(folder+"error.txt");
         string previous=SunsetSeaBuilder.Output;
         var oldSky=RenderSettings.skybox;
         var oldSun=RenderSettings.sun;
@@ -40,9 +44,9 @@ public static class CloudTransportStudy
             mat.SetFloat("_ViewSteps",192);
             mat.SetFloat("_LightSteps",8);
             mat.SetFloat("_SkySteps",3);
-            SunsetSeaBuilder.Output=Folder;
-            File.WriteAllText(Folder+"display-verification.txt","");
-            File.WriteAllText(Folder+"conditions.txt",Application.unityVersion+" / "+SystemInfo.graphicsDeviceName+
+            SunsetSeaBuilder.Output=folder;
+            File.WriteAllText(folder+"display-verification.txt","");
+            File.WriteAllText(folder+"conditions.txt",Application.unityVersion+" / "+SystemInfo.graphicsDeviceName+
                 "\n1280x720; frozen wind; ACES 0 EV; same saved camera. 192 view / 8 solar / 3 sky.\n");
             void Shot(string name,int mode,float shape=1)
             {
@@ -50,6 +54,51 @@ public static class CloudTransportStudy
                 lighting.RefreshTransport();
                 if(mode==4 && mat.GetFloat("_FieldReady")<0.5f)throw new Exception("3D transport fallback");
                 SunsetSeaBuilder.Render(camera,name);
+            }
+            if(compareBanks)
+            {
+                mat.SetFloat("_RefineView",1);
+                lighting.skyLookup=true;
+                lighting.SetPhase(1);
+                var t=camera.transform;
+                Vector3 pos=t.position;
+                Quaternion rot=t.rotation;
+                Shot("01-sunset-before",4,1);
+                Shot("02-sunset-after",4,2);
+                if(mat.GetFloat("_SkyViewBlend")<=0 || lighting.transport.RebuildCount!=2)
+                    throw new Exception("Expected sky LUT and separate light volumes for both shapes");
+                int builds=lighting.transport.RebuildCount;
+                mat.SetVector("_CloudWindPhase",new Vector4(1.2f,0,.6f,0));
+                Shot("09-wind",4,2);
+                mat.SetVector("_CloudWindPhase",Vector4.zero);
+                if(lighting.transport.RebuildCount!=builds)throw new Exception("Wind invalidated field");
+                mat.EnableKeyword("FOG_VALIDATE_IGNORE_DEPTH");
+                Shot("10-no-depth",4,2);
+                mat.DisableKeyword("FOG_VALIDATE_IGNORE_DEPTH");
+                lighting.clouds.enabled=false;
+                Shot("11-clear",4,2);
+                lighting.clouds.enabled=true;
+                t.SetPositionAndRotation(new Vector3(0,55,12),Quaternion.Euler(10,0,0));
+                Shot("03-overlook-before",4,1);
+                Shot("04-overlook-after",4,2);
+                t.SetPositionAndRotation(pos,rot);
+                lighting.SetPhase(0);
+                Shot("05-day-before",4,1);
+                Shot("06-day-after",4,2);
+                lighting.SetPhase(2);
+                Shot("07-dusk-before",4,1);
+                Shot("08-dusk-after",4,2);
+                lighting.SetPhase(1);
+                Shot("12-return",4,2);
+                if(ShaderUtil.ShaderHasError(mat.shader) ||
+                    ShaderUtil.ShaderHasError(Shader.Find("CloudStudy/Cloud Shadow Lit")) ||
+                    ShaderUtil.GetComputeShaderMessages(Resources.Load<ComputeShader>("CloudTransport")).Any(m=>m.severity.ToString()=="Error"))
+                    throw new Exception("Cloud bank shader error");
+                File.AppendAllText(folder+"conditions.txt",
+                    "03-04 elevated camera (0,55,12), pitch 10. All pairs use identical lighting, sky LUT and sampling.\n"+
+                    "Lighting mode 4. Separate volumes for the two density models. Wind reuses the field.\n");
+                File.WriteAllText(folder+"complete.txt",DateTime.UtcNow.ToString("O"));
+                return;
             }
             lighting.skyLookup=false;
             lighting.SetPhase(1);
@@ -82,7 +131,7 @@ public static class CloudTransportStudy
                 }
             }
             if(active==0 || sum<=0)throw new Exception("No indirect light");
-            File.AppendAllText(Folder+"conditions.txt",$"Active voxels {active}; indirect mean {sum/active:F7}; peak {peak:F7}\n");
+            File.AppendAllText(folder+"conditions.txt",$"Active voxels {active}; indirect mean {sum/active:F7}; peak {peak:F7}\n");
             int before=field.RebuildCount;
             mat.SetVector("_CloudWindPhase",new Vector4(1.2f,0,.6f,0));
             Shot("08-wind",4);
@@ -110,15 +159,15 @@ public static class CloudTransportStudy
             camera.transform.SetPositionAndRotation(new Vector3(0,55,12),Quaternion.Euler(10,0,0));
             mat.SetFloat("_RefineView",0);Shot("23-overlook-before",2,0);
             mat.SetFloat("_RefineView",1);lighting.skyLookup=true;Shot("24-overlook",4);
-            File.AppendAllText(Folder+"conditions.txt","20-22 use side light (4, -75). 23-24 use an elevated camera at (0,55,12), pitch 10.\n");
+            File.AppendAllText(folder+"conditions.txt","20-22 use side light (4, -75). 23-24 use an elevated camera at (0,55,12), pitch 10.\n");
             var compute=Resources.Load<ComputeShader>("CloudTransport");
             if(ShaderUtil.GetComputeShaderMessages(Resources.Load<ComputeShader>("SunsetSkyView")).Any(x=>x.severity.ToString()=="Error")
                 ||ShaderUtil.ShaderHasError(sky.shader)||ShaderUtil.ShaderHasError(mat.shader)||ShaderUtil.ShaderHasError(Shader.Find("CloudStudy/Cloud Shadow Lit"))
                 || ShaderUtil.GetComputeShaderMessages(compute).Any(x=>x.severity.ToString()=="Error"))throw new Exception("Shader errors");
-            File.AppendAllText(Folder+"conditions.txt","Finite field, nonzero transport, wind reuse, sun invalidation and shader checks passed.\n");
-            File.WriteAllText(Folder+"complete.txt",DateTime.UtcNow.ToString("O"));
+            File.AppendAllText(folder+"conditions.txt","Finite field, nonzero transport, wind reuse, sun invalidation and shader checks passed.\n");
+            File.WriteAllText(folder+"complete.txt",DateTime.UtcNow.ToString("O"));
         }
-        catch(Exception e){File.WriteAllText(Folder+"error.txt",e.ToString());throw;}
+        catch(Exception e){File.WriteAllText(folder+"error.txt",e.ToString());throw;}
         finally
         {
             lighting.transport.Dispose();ShaderUtil.allowAsyncCompilation=async;

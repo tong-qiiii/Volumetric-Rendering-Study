@@ -1,0 +1,28 @@
+{
+  "sunset": {
+    "cloud": 172981,
+    "sky": 0
+  },
+  "overlook": {
+    "cloud": 169082,
+    "sky": 0
+  },
+  "day": {
+    "cloud": 166518,
+    "sky": 0
+  },
+  "dusk": {
+    "cloud": 102284,
+    "sky": 0
+  },
+  "ridge": 0,
+  "no_depth": 800,
+  "wind": 143827,
+  "return": 0,
+  "previous_contour": {
+    "mean_vertical_range_in_32px": 16.08
+  },
+  "new_contour": {
+    "mean_vertical_range_in_32px": 10.2
+  }
+}

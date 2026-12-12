@@ -31,7 +31,7 @@ Shader "Custom/VolumetricFog"
         _SecondaryAnisotropy ("Secondary Anisotropy", Range(-0.8, 0.8)) = -0.22
         _PhaseBlend ("Secondary Phase Weight", Range(0, 1)) = 0
         [Enum(LegacyDoubleHG,0,MiePhase,1,Octaves,2,BeerPowder,3,LightVolume,4,SingleMie,5)] _CloudLightingMode ("Cloud Lighting Model", Float) = 0
-        _CloudSculpt ("Cloud crown detail", Range(0,1)) = 0
+        [Enum(Original,0,Peaked,1,CloudBanks,2)] _CloudSculpt ("Cloud shape", Float) = 0
         [ToggleUI] _RefineView ("Concentrate near samples", Float) = 0
         [HideInInspector] _LightField ("Cloud transport", 3D) = "" {}
         [HideInInspector] _FieldReady ("Light volume ready", Float) = 0
