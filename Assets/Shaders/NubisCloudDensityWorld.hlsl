@@ -69,7 +69,7 @@ float RoundCloudCell(float invertedDistance)
     return 1.0 - smoothstep(0.025, 0.62, d*d);
 }
 
-float CloudBank(float3 p)
+float CloudBank(float3 p, float model)
 {
     // decorrelate the bank and the overlying curls
     float4 region = SAMPLE_TEXTURE3D_LOD(_NubisNoiseTex,sampler_NubisNoiseTex,
@@ -95,14 +95,27 @@ float CloudBank(float3 p)
     float hollow = 13.0*(1.0-smoothstep(32.0,100.0,length(p.xz)));
     float height = base + growth*6.0 + (.45+.67*growth)*broad
         + 1.27*lobesHeight + 1.52*curlsHeight - hollow;
-    return smoothstep(-2.6,3.8,height-p.y)*smoothstep(-38.0,-28.0,p.y);
+    float depth = height - p.y;
+    float body = smoothstep(-2.6,3.8,depth);
+    if (model > 2.5)
+    {
+        // The connected core stays intact. The lobes are strongest in the
+        // surface shell, with softer changes of extinction underneath.
+        float shell = 1.0-smoothstep(2.0,12.0,abs(depth));
+        float knobs = (RoundCloudCell(lobes.b)-.47)*3.4 + (RoundCloudCell(curls.b)-.47)*1.35;
+        float pores = dot(curls.gba-.48,float3(.46,.36,.18));
+        float profile = depth + .4*broad + .4*curlsHeight + shell*(knobs*.85+pores*2.0);
+        float core = 1.05+smoothstep(.24,.7,lobes.g+.4*pores);
+        body = smoothstep(-1.5,2.4,profile)*core;
+    }
+    return body*smoothstep(-38.0,-28.0,p.y);
 }
 
 float NubisCloudDensityWS(float3 positionWS, float3 windOffset, float densityScale, float coverage, float sculpt)
 {
     float density = 0.0;
     [branch] if (sculpt > 1.5)
-        density = densityScale * coverage * CloudBank(positionWS - sin(windOffset) * 8.0);
+        density = densityScale * coverage * CloudBank(positionWS - sin(windOffset) * 8.0, sculpt);
     else
         density = LegacyCloudDensityWS(positionWS, windOffset, densityScale, coverage, sculpt);
     return density;

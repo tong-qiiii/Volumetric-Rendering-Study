@@ -4,9 +4,9 @@ A computer graphics course project for real-time volumetric clouds in Unity 6000
 
 ## Current cloud showcase · 云海落日
 
-Open **Assets/Scenes/SunsetSea.unity** and enter Play. The current default combines connected, sculpted cloud banks, the existing HG–Draine phase fit, a precomputed volume for indirect solar light, and a sky-view LUT. Use **1 / 2 / 3** for time of day, **F3** for terrain cloud shadows, **F4** for scattering models, **F5** for cloud morphology and **F6** for sky radiance. Without compute support the renderer falls back to scattering octaves and the authored sky.
+Open **Assets/Scenes/SunsetSea.unity** and enter Play. The current default combines detailed cloud banks, the existing HG–Draine phase fit, a precomputed volume for indirect solar light, and a sky-view LUT. Use **1 / 2 / 3** for time of day, **F3** for terrain cloud shadows, **F4** for scattering models, **F5** for cloud morphology, **F6** for sky radiance and **F7** for the integration method. Integrated mode uses up to twice the base interval count. Without compute support the renderer falls back to scattering octaves and the authored sky.
 
-[新版云形对照](Docs/CloudBanks/overlook.png) · [日落观景台](Docs/CloudBanks/sunset.png) · [云形实验记录](Docs/CloudBanks/README.md) · [上一阶段光照报告 PDF](Docs/CloudTransport/CloudTransport.pdf) · [光照原理、数据与复现](Docs/CloudTransport/Process.md)
+[最新同机位对比](Docs/CloudDetail/overlook.png) · [采样局部放大](Docs/CloudDetail/sampling.png) · [云边与采样实验](Docs/CloudDetail/README.md) · [早期云形实验](Docs/CloudBanks/README.md) · [光照报告 PDF](Docs/CloudTransport/CloudTransport.pdf) · [光照原理、数据与复现](Docs/CloudTransport/Process.md)
 
 ## Milestones
 

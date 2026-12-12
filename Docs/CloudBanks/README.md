@@ -4,7 +4,7 @@
 
 [观景台日落对照](sunset.png) · [日落前对照](day.png) · [日落后原图](08-dusk-after.png) · [验证数据](validation.json)
 
-进入 `Assets/Scenes/SunsetSea.unity` 的 Play 模式。F5 在新版 Cloud banks 和上一版 Peaked 之间切换。1、2、3 分别对应日落前、日落时、日落后。切换云形时会重建光场，移动视角不会触发重建。
+本页记录 Peaked 到 Cloud banks 的历史对照，可用下方菜单重现。当前版本的 F5 已改为在 Cloud banks 与 [Detailed banks](../CloudDetail/README.md) 间切换。1、2、3 分别对应日落前、日落时、日落后。切换云形时会重建光场，移动视角不会触发重建。
 
 ## 为什么旧版云顶像山峰
 

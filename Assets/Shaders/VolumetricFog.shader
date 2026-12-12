@@ -31,8 +31,8 @@ Shader "Custom/VolumetricFog"
         _SecondaryAnisotropy ("Secondary Anisotropy", Range(-0.8, 0.8)) = -0.22
         _PhaseBlend ("Secondary Phase Weight", Range(0, 1)) = 0
         [Enum(LegacyDoubleHG,0,MiePhase,1,Octaves,2,BeerPowder,3,LightVolume,4,SingleMie,5)] _CloudLightingMode ("Cloud Lighting Model", Float) = 0
-        [Enum(Original,0,Peaked,1,CloudBanks,2)] _CloudSculpt ("Cloud shape", Float) = 0
-        [ToggleUI] _RefineView ("Concentrate near samples", Float) = 0
+        [Enum(Original,0,Peaked,1,CloudBanks,2,DetailedBanks,3)] _CloudSculpt ("Cloud shape", Float) = 0
+        [Enum(Uniform,0,Near,1,Integrated,2,Midpoint,3)] _RefineView ("Ray integration", Float) = 0
         [HideInInspector] _LightField ("Cloud transport", 3D) = "" {}
         [HideInInspector] _FieldReady ("Light volume ready", Float) = 0
         _MieDiameter ("Mean Droplet Diameter (micrometres)", Range(5,50)) = 10
@@ -54,7 +54,7 @@ Shader "Custom/VolumetricFog"
         _SkyFillStrength ("Sky Fill Strength", Range(0, 1)) = 0
         [IntRange] _LightSteps ("Light Steps", Range(0, 8)) = 4
         _LightExtinction ("Light Extinction", Range(0, 4)) = 1.8
-        [IntRange] _ViewSteps ("View Step Budget", Range(16,256)) = 128
+        [IntRange] _ViewSteps ("Base View Steps (Integrated x2)", Range(16,256)) = 128
         [IntRange] _SkySteps ("Sky Step Budget", Range(1,3)) = 3
         _CloudBounce ("Diffuse Light Fill", Range(0, 1)) = 0
         [ToggleUI] _ForestFog ("Forest Height Fog", Float) = 0
@@ -398,7 +398,9 @@ Shader "Custom/VolumetricFog"
                 if (exit <= entry)
                     return 0;
 
-                int maxSamples = (int)clamp(_ViewSteps,16.0,256.0);
+                // The capture tool can request a dense midpoint reference. Keep
+                // the interactive slider and all ordinary modes capped at 256.
+                int maxSamples = (int)clamp(_ViewSteps,16.0,_RefineView>2.5 ? 768.0 : 256.0);
                 int sampleCount = (int)clamp(ceil((exit - entry) / max(_StepSize, 0.001)), 1.0, (float)maxSamples);
                 float uniformStep = (exit - entry) / sampleCount;
                 Light mainLight = GetMainLight();
@@ -454,15 +456,50 @@ Shader "Custom/VolumetricFog"
                 // sum to the original path length, including the depth-clipped final segment.
                 float k = _RefineView>0.5 ? 0.65 : 0;
                 if (k>0) jitter=lerp(0.5,jitter,0.45);
+                // Anchor cells to camera distance so adjacent rays cannot move
+                // every sample when they hit different depths. Clip both ends below.
+                bool midpoint = _RefineView>1.5 && _NubisShape>0.5 && _CumulusMode>0.5;
+                bool stableGrid = midpoint && _RefineView<2.5;
+                if (midpoint) jitter=0.5;
+                float growth = 1.0;
+                if (stableGrid)
+                {
+                    sampleCount = maxSamples * 2;
+                    float gridScale = max(2.0*_ProjectionParams.z,exit);
+                    growth = exp2(log2(1.0+gridScale/45.0)/sampleCount);
+                }
+                float boundary = 0.0;
                 [loop]
                 for (int i = 0; i < sampleCount; i++)
                 {
                     float stepLength = uniformStep*(1.0-k+k*(2*i+1)/sampleCount);
-                    float distanceAlongRay = entry + uniformStep*i*(1.0-k+k*i/sampleCount) + jitter*stepLength;
+                    float start = entry + uniformStep*i*(1.0-k+k*i/sampleCount);
+                    if (stableGrid)
+                    {
+                        float next = (i+1==sampleCount) ? exit : (boundary+45.0)*growth-45.0;
+                        start = max(boundary,entry);
+                        stepLength = min(next,exit)-start;
+                        boundary = next;
+                        if(start>=exit)break;
+                        if(stepLength<=0)continue;
+                    }
+                    int parts = stableGrid ?
+                        (int)clamp(ceil(stepLength/1.05),1.0,maxSamples<64 ? 2.0 : 4.0) : 1;
+                    // Integrate extinction within the cell first. Reuse its first
+                    // moment to place the more expensive lighting evaluation.
+                    float sum = 0, moment = 0;
+                    [loop] for (int j=0; j<parts; j++)
+                    {
+                        float t = (j+jitter)/parts;
+                        float3 pointOS = originOS+directionOS*(start+t*stepLength);
+                        float d = SampleDensity(pointOS,windOffset,true);
+                        sum += d;
+                        moment += d*t;
+                    }
+                    if (sum<=0) continue;
+                    float density = sum/parts;
+                    float distanceAlongRay = start + (parts>1 ? moment/sum : jitter)*stepLength;
                     float3 sampleOS = originOS + directionOS * distanceAlongRay;
-                    float density = SampleDensity(sampleOS, windOffset, true);
-                    if (density <= 0.0)
-                        continue;
 
                     float sunDepth = CloudOpticalDepth(sampleOS, lightDirOS, windOffset, lightSteps);
                     float sunTransmittance = exp(-sunDepth * _LightExtinction);

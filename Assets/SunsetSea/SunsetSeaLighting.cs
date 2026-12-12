@@ -78,7 +78,12 @@ public sealed class SunsetSeaLighting : MonoBehaviour
         if(keys.f5Key.wasPressedThisFrame)
         {
             var mat=clouds.sharedMaterial;
-            mat.SetFloat("_CloudSculpt",mat.GetFloat("_CloudSculpt")>1.5f?1:2);
+            mat.SetFloat("_CloudSculpt",mat.GetFloat("_CloudSculpt")>2.5f?2:3);
+        }
+        if(keys.f7Key.wasPressedThisFrame)
+        {
+            var mat=clouds.sharedMaterial;
+            mat.SetFloat("_RefineView",mat.GetFloat("_RefineView")>1.5f?1:2);
         }
         if(keys.f3Key.wasPressedThisFrame)
         {
@@ -93,8 +98,11 @@ public sealed class SunsetSeaLighting : MonoBehaviour
         int mode=Mathf.Clamp(Mathf.RoundToInt(mat.GetFloat("_CloudLightingMode")),0,5);
         string label=mode==4 && mat.GetFloat("_FieldReady")<0.5f ? "Octaves (fallback)" : modes[mode];
         float shape=mat.GetFloat("_CloudSculpt");
-        string shapeName=shape>1.5f ? "Cloud banks" : shape>0.5f ? "Peaked" : "Original";
-        GUI.Label(new Rect(16,70,760,26),"F4 Lighting: "+label+"    F5 Shape: "+shapeName+"    F6 Sky LUT: "+(mat.GetFloat("_SkyViewBlend")>0?"ON":"OFF"));
+        string shapeName=shape>2.5f ? "Detailed banks" : shape>1.5f ? "Cloud banks" : shape>0.5f ? "Peaked" : "Original";
+        float sampling=mat.GetFloat("_RefineView");
+        string grid=sampling>2.5f ? "Midpoint" : sampling>1.5f ? "Integrated x2" : "Legacy";
+        GUI.Label(new Rect(16,70,900,26),"F4 Lighting: "+label+"    F5 Shape: "+shapeName+
+            "    F6 Sky LUT: "+(mat.GetFloat("_SkyViewBlend")>0?"ON":"OFF")+"    F7 Sampling: "+grid);
         GUI.Label(new Rect(16,45,750,26),"1 Before sunset    2 Sunset    3 After sunset"+
             (shadows ? "    F3 Cloud shadows "+(shadows.shadowsEnabled ? "ON" : "OFF") : ""));
     }

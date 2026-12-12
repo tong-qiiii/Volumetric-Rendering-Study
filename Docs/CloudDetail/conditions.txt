@@ -1,0 +1,5 @@
+6000.6.0f1 / NVIDIA GeForce RTX 4070 Laptop GPU
+1280x720; frozen wind; ACES 0 EV; same saved camera. Base 192 view / 8 solar / 3 sky.
+Integrated mode doubles the base interval budget to 384 (192 for 17). Each interval takes 1-4 density samples and at most one lighting evaluation.
+05 uses up to 768 midpoint steps as a numerical reference. 06 uses 192 midpoints. 10 and 11 use a second fixed camera (0,55,12), pitch 10.
+Light volume active. Wind and view sampling reuse the field, new shapes trigger a rebuild.
