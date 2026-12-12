@@ -1,0 +1,79 @@
+#pragma kernel Seed
+#pragma kernel Illuminate
+#pragma kernel Gather
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+TEXTURE3D(_NubisNoiseTex);
+SAMPLER(sampler_NubisNoiseTex);
+#include "../../Shaders/NubisCloudDensityWorld.hlsl"
+
+// Packed coefficients in a co-moving volume: extinction, cumulative indirect
+// source, most recent scattering order, and direct solar visibility.
+Texture3D<float4> _Previous;
+SamplerState sampler_Previous;
+RWTexture3D<float4> _Next;
+float4x4 _VolumeToWorld;
+float3 _InvSize, _ToSunUV, _InvExtent;
+float _Scale, _Amount, _Detail, _Albedo, _SunExtinction;
+
+[numthreads(8,4,8)]
+void Seed(uint3 id:SV_DispatchThreadID)
+{
+    float3 uv=(id+0.5)*_InvSize;
+    float3 world=mul(_VolumeToWorld,float4(uv-0.5,1)).xyz;
+    float density=NubisCloudDensityWS(world,0,_Scale,_Amount,_Detail);
+    _Next[id]=float4(density,0,0,0);
+}
+
+[numthreads(8,4,8)]
+void Illuminate(uint3 id:SV_DispatchThreadID)
+{
+    float sigma=_Previous[id].r;
+    if(sigma<=0){_Next[id]=0;return;}
+    float3 uv=(id+0.5)*_InvSize;
+    float3 limit=lerp(uv,1.0-uv,step(0.0,_ToSunUV))/max(abs(_ToSunUV),1e-8);
+    float path=min(limit.x,min(limit.y,limit.z));
+    float tau=0;
+    [loop] for(int i=0;i<64;i++)
+    {
+        float a=(float)i/64, b=(float)(i+1)/64;
+        float start=path*a*a, end=path*b*b;
+        tau+=_Previous.SampleLevel(sampler_Previous,uv+_ToSunUV*((start+end)*0.5),0).r*(end-start);
+        if(tau*_SunExtinction>12.0) break;
+    }
+    float sun=exp(-tau*_SunExtinction);
+    _Next[id]=float4(sigma,0,sun*_Albedo,sun);
+}
+
+// Equal solid-angle weights on the twelve vertices of an icosahedron.
+// Use the isotropic angular moment for transport between successive collisions.
+static const float A=0.525731112, B=0.850650808;
+static const float3 dirs[12]={
+    float3(0,A,B),float3(0,A,-B),float3(0,-A,B),float3(0,-A,-B),
+    float3(A,B,0),float3(A,-B,0),float3(-A,B,0),float3(-A,-B,0),
+    float3(B,0,A),float3(B,0,-A),float3(-B,0,A),float3(-B,0,-A)
+};
+[numthreads(8,4,8)]
+void Gather(uint3 id:SV_DispatchThreadID)
+{
+    float4 local=_Previous[id];
+    if(local.r<=0){_Next[id]=0;return;}
+    float3 uv=(id+0.5)*_InvSize;
+    float incoming=0;
+    [loop] for(int d=0;d<12;d++)
+    {
+        float3 dir=dirs[d]*_InvExtent;
+        float T=1;
+        [loop] for(int i=0;i<8;i++)
+        {
+            float start=i*i, end=(i+1)*(i+1);
+            float3 q=uv+dir*((start+end)*0.5);
+            if(any(q<0)||any(q>1)) break;
+            float4 v=_Previous.SampleLevel(sampler_Previous,q,0);
+            float segment=exp(-v.r*(end-start));
+            incoming+=T*(1.0-segment)*v.b;
+            T*=segment;
+        }
+    }
+    incoming/=12.0;
+    _Next[id]=float4(local.r,local.g+incoming,incoming*_Albedo,local.a);
+}

@@ -1,0 +1,131 @@
+{
+  "previous_vs_committed": {
+    "changed": 239187,
+    "nonidentical": 259929,
+    "mean": 0.011832548305392265,
+    "max_channel": 17
+  },
+  "shape_change": {
+    "changed": 170330,
+    "nonidentical": 181694,
+    "mean": 0.07716976851224899,
+    "max_channel": 139
+  },
+  "phase_change": {
+    "changed": 71559,
+    "nonidentical": 127541,
+    "mean": 0.014992491342127323,
+    "max_channel": 44
+  },
+  "powder_vs_single": {
+    "changed": 0,
+    "nonidentical": 75892,
+    "mean": 0.0008171606459654868,
+    "max_channel": 4
+  },
+  "side_powder_vs_single": {
+    "changed": 0,
+    "nonidentical": 52997,
+    "mean": 0.00045818148646503687,
+    "max_channel": 3
+  },
+  "side_transport_vs_single": {
+    "changed": 116379,
+    "nonidentical": 179123,
+    "mean": 0.016615688800811768,
+    "max_channel": 35
+  },
+  "transport_vs_single": {
+    "changed": 57920,
+    "nonidentical": 167273,
+    "mean": 0.007511518429964781,
+    "max_channel": 18
+  },
+  "transport_vs_octaves": {
+    "changed": 180917,
+    "nonidentical": 181790,
+    "mean": 0.06678654998540878,
+    "max_channel": 63
+  },
+  "sky_lut": {
+    "changed": 256000,
+    "nonidentical": 256000,
+    "mean": 0.0897829458117485,
+    "max_channel": 59
+  },
+  "view_sampling": {
+    "changed": 7989,
+    "nonidentical": 107833,
+    "mean": 0.002108998131006956,
+    "max_channel": 27
+  },
+  "horizontal_second_difference": {
+    "uniform": 0.49543716880341876,
+    "refined": 0.4171672257834758
+  },
+  "sky_control": {
+    "changed": 0,
+    "nonidentical": 11268,
+    "mean": 5.955371671007015e-05,
+    "max_channel": 1
+  },
+  "wind_change": {
+    "changed": 153713,
+    "nonidentical": 181001,
+    "mean": 0.035802192986011505,
+    "max_channel": 97
+  },
+  "sun_return": {
+    "changed": 0,
+    "nonidentical": 0,
+    "mean": 0.0,
+    "max_channel": 0
+  },
+  "dusk_indirect_off": {
+    "changed": 0,
+    "nonidentical": 0,
+    "mean": 0.0,
+    "max_channel": 0
+  },
+  "ridge": {
+    "changed": 0,
+    "nonidentical": 21,
+    "mean": 3.758169987122528e-05,
+    "max_channel": 1
+  },
+  "depth_control": {
+    "changed": 800,
+    "nonidentical": 800,
+    "mean": 0.3105359673500061,
+    "max_channel": 111
+  },
+  "zero_density": {
+    "changed": 0,
+    "nonidentical": 0,
+    "mean": 0.0,
+    "max_channel": 0
+  },
+  "clipping_fraction": 0.0,
+  "lighting_display_percentiles": {
+    "Octaves": [
+      82.72,
+      109.9,
+      163.41
+    ],
+    "Single": [
+      76.0,
+      89.66,
+      130.45
+    ],
+    "Powder": [
+      76.0,
+      89.83,
+      130.59
+    ],
+    "Transport": [
+      76.89,
+      91.63,
+      133.52
+    ]
+  }
+}

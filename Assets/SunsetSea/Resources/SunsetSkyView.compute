@@ -1,0 +1,61 @@
+#pragma kernel SkyView
+// Local sky-view table. Lengths in km, inverse-km coefficients at sea level.
+// One scattering event plus a separate art-directed twilight floor in the display shader.
+RWTexture2D<float4> _SkyResult;
+float _SunY;
+static const float R=6360.0;
+static const float3 betaR=float3(.005802,.013558,.0331);
+static const float betaM=.003996;
+static const float3 ozone=float3(.000650,.001881,.000085);
+
+float ToSpace(float3 p,float3 d)
+{
+    float b=dot(p,d);
+    return -b+sqrt(max(0.0,b*b+(R+100.0)*(R+100.0)-dot(p,p)));
+}
+float3 Extinction(float h)
+{
+    return betaR*exp(-h/8.0)+.00444*exp(-h/1.2)+ozone*saturate(1-abs(h-25.0)/15.0);
+}
+float3 SunTransmittance(float3 p,float3 sun)
+{
+    float mu=dot(p,sun);
+    if(mu<0 && dot(p,p)-mu*mu<R*R)return 0;
+    float len=ToSpace(p,sun);
+    float3 tau=0;
+    [loop] for(int i=0;i<20;i++)
+    {
+        float a=i/20.0,b=(i+1)/20.0;
+        float ds=len*(b*b-a*a);
+        float h=max(length(p+sun*(len*.5*(a*a+b*b)))-R,0);
+        tau+=Extinction(h)*ds;
+    }
+    return exp(-tau);
+}
+[numthreads(8,8,1)]
+void SkyView(uint3 id:SV_DispatchThreadID)
+{
+    float2 uv=(id.xy+0.5)/float2(192,96);
+    float az=uv.x*3.14159265;
+    float elevation=uv.y*uv.y*1.57079633;
+    float3 dir=float3(cos(elevation)*sin(az),sin(elevation),cos(elevation)*cos(az));
+    float3 sun=float3(0,_SunY,sqrt(saturate(1-_SunY*_SunY)));
+    float3 origin=float3(0,R+0.8,0);
+    float path=ToSpace(origin,dir);
+    float mu=dot(dir,sun),g=.78;
+    float rayleigh=.75*(1+mu*mu);
+    float mie=(1-g*g)/pow(max(1+g*g-2*g*mu,.0001),1.5);
+    float3 T=1,L=0;
+    [loop] for(int i=0;i<40;i++)
+    {
+        float a=i/40.0,b=(i+1)/40.0;
+        float3 p=origin+dir*(path*.5*(a*a+b*b));
+        float h=max(0,length(p)-R);
+        float3 ext=Extinction(h);
+        float3 source=betaR*exp(-h/8.0)*rayleigh+betaM*exp(-h/1.2)*mie;
+        float3 segment=exp(-ext*(path*(b*b-a*a)));
+        L+=T*SunTransmittance(p,sun)*source*(1-segment)/max(ext,1e-7);
+        T*=segment;
+    }
+    _SkyResult[id.xy]=float4(L*(9.0/12.5663706),1);
+}

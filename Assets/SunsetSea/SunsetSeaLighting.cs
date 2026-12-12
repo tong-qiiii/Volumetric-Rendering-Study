@@ -1,6 +1,8 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+// Initialize the stage before the first-person controller clones its quality material.
+[DefaultExecutionOrder(-100)]
 public sealed class SunsetSeaLighting : MonoBehaviour
 {
     public Light sun;
@@ -8,6 +10,25 @@ public sealed class SunsetSeaLighting : MonoBehaviour
     public Material sky;
     Material cloudInstance, skyInstance;
     int phase = 1;
+    static readonly string[] modes={"Double HG","HG-Draine + bounce","Octaves","Beer-Powder","3D transport","Single HG-Draine"};
+    public readonly CloudLightVolume transport = new CloudLightVolume();
+    [System.NonSerialized] public bool skyLookup=true;
+    public void RefreshTransport()
+    {
+        transport.Bind(clouds,sun);
+        transport.BindSky(sky,clouds.sharedMaterial,sun,skyLookup);
+    }
+    void LateUpdate() => RefreshTransport();
+    void OnDisable()
+    {
+        if(Application.isPlaying && cloudInstance && clouds && clouds.sharedMaterial)
+        {
+            clouds.sharedMaterial.SetFloat("_FieldReady",0);
+            clouds.sharedMaterial.SetFloat("_SkyViewBlend",0);
+            if(skyInstance)skyInstance.SetFloat("_SkyViewBlend",0);
+        }
+        transport.Dispose();
+    }
     public void SetPhase(int index)
     {
         phase = Mathf.Clamp(index, 0, 2);
@@ -47,6 +68,18 @@ public sealed class SunsetSeaLighting : MonoBehaviour
         if(keys.digit1Key.wasPressedThisFrame)SetPhase(0);
         if(keys.digit2Key.wasPressedThisFrame)SetPhase(1);
         if(keys.digit3Key.wasPressedThisFrame)SetPhase(2);
+        if(keys.f6Key.wasPressedThisFrame)skyLookup=!skyLookup;
+        if(keys.f4Key.wasPressedThisFrame)
+        {
+            var mat=clouds.sharedMaterial;
+            int current=Mathf.RoundToInt(mat.GetFloat("_CloudLightingMode"));
+            mat.SetFloat("_CloudLightingMode",current>=5?0:current+1);
+        }
+        if(keys.f5Key.wasPressedThisFrame)
+        {
+            var mat=clouds.sharedMaterial;
+            mat.SetFloat("_CloudSculpt",mat.GetFloat("_CloudSculpt")>0.5f?0:1);
+        }
         if(keys.f3Key.wasPressedThisFrame)
         {
             var shadows=GetComponent<SunsetCloudShadows>();
@@ -56,6 +89,10 @@ public sealed class SunsetSeaLighting : MonoBehaviour
     void OnGUI()
     {
         var shadows=GetComponent<SunsetCloudShadows>();
+        var mat=clouds.sharedMaterial;
+        int mode=Mathf.Clamp(Mathf.RoundToInt(mat.GetFloat("_CloudLightingMode")),0,5);
+        string label=mode==4 && mat.GetFloat("_FieldReady")<0.5f ? "Octaves (fallback)" : modes[mode];
+        GUI.Label(new Rect(16,70,760,26),"F4 Lighting: "+label+"    F5 Crown detail: "+(mat.GetFloat("_CloudSculpt")>0.5f?"ON":"OFF")+"    F6 Sky LUT: "+(mat.GetFloat("_SkyViewBlend")>0?"ON":"OFF"));
         GUI.Label(new Rect(16,45,750,26),"1 Before sunset    2 Sunset    3 After sunset"+
             (shadows ? "    F3 Cloud shadows "+(shadows.shadowsEnabled ? "ON" : "OFF") : ""));
     }

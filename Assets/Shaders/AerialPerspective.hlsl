@@ -1,5 +1,6 @@
 #ifndef CLOUD_STUDY_AERIAL_INCLUDED
 #define CLOUD_STUDY_AERIAL_INCLUDED
+#include "SkyView.hlsl"
 
 // Analytic, height-dependent haze. This is not a planetary atmosphere LUT.
 float AerialExponentialMean(float x)
@@ -32,7 +33,7 @@ float3 AerialSkyRadiance(float3 direction, float3 horizon, float3 zenith,
     float3 sun = sunDirection/max(length(sunDirection),1e-5);
     float glow = pow(saturate(dot(direction,sun)),150.0)*0.18;
     // Same authored sky gradient and broad glow; the solar disk is not a haze source.
-    return lerp(horizon,zenith,h) + sunColor*glow;
+    return SunsetSkyRadiance(direction,sun,lerp(horizon,zenith,h)+sunColor*glow);
 }
 
 float3 ApplyAerialPerspective(float3 premultipliedRadiance, float opacity,

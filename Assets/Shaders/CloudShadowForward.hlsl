@@ -8,6 +8,7 @@ SAMPLER(sampler_NubisNoiseTex);
 float4x4 _CloudShadowWorldToLocal;
 float4 _CloudShadowWind;
 float4 _CloudShadowPhase;
+float _CloudShadowSculpt;
 float _CloudShadowDensity, _CloudShadowCoverage, _CloudShadowEnabled, _CloudShadowSteps, _CloudShadowDebug;
 
 float CloudSunVisibility(float3 origin, float3 direction)
@@ -30,7 +31,7 @@ float CloudSunVisibility(float3 origin, float3 direction)
     {
         float distance=entry+(i+0.5)*stepLength;
         opticalDepth+=NubisCloudDensityWS(origin+direction*distance,windOffset,
-            _CloudShadowDensity,_CloudShadowCoverage)*stepLength;
+            _CloudShadowDensity,_CloudShadowCoverage,_CloudShadowSculpt)*stepLength;
         if(opticalDepth>9.2)break;
     }
     return exp(-opticalDepth);

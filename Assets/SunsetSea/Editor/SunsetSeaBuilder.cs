@@ -112,18 +112,26 @@ public static class SunsetSeaBuilder
         var roots=scene.GetRootGameObjects();var camera=roots.First(x=>x.name=="Main Camera").GetComponent<Camera>();camera.scene=scene;camera.overrideSceneCullingMask=EditorSceneManager.GetSceneCullingMask(scene);
         var lighting=roots.First(x=>x.name=="Sunset stages").GetComponent<SunsetSeaLighting>();
         var mat=new Material(lighting.clouds.sharedMaterial);lighting.clouds.sharedMaterial=mat;mat.SetFloat("_NoiseSpeed",0);var sky=new Material(lighting.sky);lighting.sky=sky;RenderSettings.skybox=sky;
+        if(Output.StartsWith("Docs/CloudLighting/") || Output.StartsWith("Docs/CloudAerial/") || Output.StartsWith("Docs/CloudShadows/"))
+        {
+            // Preserve the original controls for historical comparison menus.
+            lighting.skyLookup=false;
+            mat.SetFloat("_CloudSculpt",0);
+            mat.SetFloat("_RefineView",0);
+            mat.SetFloat("_CloudLightingMode",2);
+        }
         configureMaterial?.Invoke(mat);
         configureVolume?.Invoke(lighting.clouds.transform);
         bool async=ShaderUtil.allowAsyncCompilation;ShaderUtil.allowAsyncCompilation=false;
         try{
             File.WriteAllText(Output+"display-verification.txt", "");
-            for(int i=0;i<3;i++){lighting.SetPhase(i);configureLighting?.Invoke(lighting,i);Render(camera,new[]{"01-before","02-sunset","03-after"}[i]);}
-            lighting.SetPhase(1);configureLighting?.Invoke(lighting,1);mat.EnableKeyword("FOG_VALIDATE_IGNORE_DEPTH");Render(camera,"04-depth-disabled");mat.DisableKeyword("FOG_VALIDATE_IGNORE_DEPTH");lighting.clouds.enabled=false;Render(camera,"05-cloud-off");
+            for(int i=0;i<3;i++){lighting.SetPhase(i);configureLighting?.Invoke(lighting,i);lighting.RefreshTransport();Render(camera,new[]{"01-before","02-sunset","03-after"}[i]);}
+            lighting.SetPhase(1);configureLighting?.Invoke(lighting,1);lighting.RefreshTransport();mat.EnableKeyword("FOG_VALIDATE_IGNORE_DEPTH");Render(camera,"04-depth-disabled");mat.DisableKeyword("FOG_VALIDATE_IGNORE_DEPTH");lighting.clouds.enabled=false;Render(camera,"05-cloud-off");
             if(ShaderUtil.ShaderHasError(mat.shader))throw new Exception("Cloud shader compilation failed");
             File.WriteAllText(Output+"verification.txt","Unity "+Application.unityVersion+" / "+SystemInfo.graphicsDeviceName+"\n1280x720 fixed camera (0,39.2,-4), pitch 8, frozen noise. "+(configureLighting==null?"Sun elevations 20,4,-6.":"Custom lighting override; see study conditions.")+" Shader supported: "+mat.shader.isSupported);
-        }finally{ShaderUtil.allowAsyncCompilation=async;UnityEngine.Object.DestroyImmediate(mat);UnityEngine.Object.DestroyImmediate(sky);EditorSceneManager.ClosePreviewScene(scene);RenderSettings.skybox=originalSky;RenderSettings.ambientLight=originalAmbient;}
+        }finally{lighting.transport.Dispose();ShaderUtil.allowAsyncCompilation=async;UnityEngine.Object.DestroyImmediate(mat);UnityEngine.Object.DestroyImmediate(sky);EditorSceneManager.ClosePreviewScene(scene);RenderSettings.skybox=originalSky;RenderSettings.ambientLight=originalAmbient;}
     }
-    static void Render(Camera camera,string name)
+    public static void Render(Camera camera,string name)
     {
         // Render requests inherit the destination format in this URP version.
         // A float target retains light above 1 until the shared tone mapper runs.

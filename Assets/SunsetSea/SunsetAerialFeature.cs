@@ -37,6 +37,8 @@ public sealed class SunsetAerialFeature : ScriptableRendererFeature
         public void Setup(Material target,Material source)
         {
             material=target;
+            material.SetFloat("_SkyViewBlend",source.GetFloat("_SkyViewBlend"));
+            material.SetTexture("_SkyViewTex",source.GetTexture("_SkyViewTex"));
             foreach(var name in Floats)material.SetFloat(name,source.GetFloat(name));
             foreach(var name in Vectors)material.SetVector(name,source.GetVector(name));
             foreach(var name in Colors)material.SetColor(name,source.GetColor(name));

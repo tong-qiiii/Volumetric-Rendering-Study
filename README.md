@@ -2,6 +2,12 @@
 
 A computer graphics course project for real-time volumetric clouds in Unity 6000.6.0f1, URP, and HLSL.
 
+## Current cloud showcase · 云海落日
+
+Open **Assets/Scenes/SunsetSea.unity** and enter Play. The current default combines connected, sculpted cloud banks, the existing HG–Draine phase fit, a precomputed volume for indirect solar light, and a sky-view LUT. Use **1 / 2 / 3** for time of day, **F3** for terrain cloud shadows, **F4** for scattering models, **F5** for cloud morphology and **F6** for sky radiance. Without compute support the renderer falls back to scattering octaves and the authored sky.
+
+[同机位前后对比](Docs/CloudTransport/overlook.png) · [三时段](Docs/CloudTransport/stages.png) · [阶段报告 PDF](Docs/CloudTransport/CloudTransport.pdf) · [实验原理、数据与复现](Docs/CloudTransport/Process.md)
+
 ## Milestones
 
 | Week | Implementation |

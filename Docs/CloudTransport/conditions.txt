@@ -1,0 +1,5 @@
+6000.6.0f1 / NVIDIA GeForce RTX 4070 Laptop GPU
+1280x720; frozen wind; ACES 0 EV; same saved camera. 192 view / 8 solar / 3 sky.
+Active voxels 1090410; indirect mean 0.0396614; peak 0.9482422
+20-22 use side light (4, -75). 23-24 use an elevated camera at (0,55,12), pitch 10.
+Finite field, nonzero transport, wind reuse, sun invalidation and shader checks passed.

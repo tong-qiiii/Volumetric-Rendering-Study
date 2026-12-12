@@ -2,6 +2,8 @@ Shader "Custom/VolumetricFog"
 {
     Properties
     {
+        [HideInInspector] _SkyViewTex ("Sky view", 2D) = "black" {}
+        [HideInInspector] _SkyViewBlend ("Sky mix", Float) = 0
         _FogColor ("Fog Color", Color) = (0.8, 0.9, 1.0, 1.0)
         _Density ("Density", Range(0, 2)) = 1.0
         _StepSize ("Step Size", Range(0.005, 0.1)) = 0.02
@@ -28,7 +30,11 @@ Shader "Custom/VolumetricFog"
         _Anisotropy ("Scattering Anisotropy", Range(-0.8, 0.8)) = 0.42
         _SecondaryAnisotropy ("Secondary Anisotropy", Range(-0.8, 0.8)) = -0.22
         _PhaseBlend ("Secondary Phase Weight", Range(0, 1)) = 0
-        [Enum(LegacyDoubleHG,0,MiePhase,1,MieAndMultipleScattering,2)] _CloudLightingMode ("Cloud Lighting Model", Float) = 0
+        [Enum(LegacyDoubleHG,0,MiePhase,1,Octaves,2,BeerPowder,3,LightVolume,4,SingleMie,5)] _CloudLightingMode ("Cloud Lighting Model", Float) = 0
+        _CloudSculpt ("Cloud crown detail", Range(0,1)) = 0
+        [ToggleUI] _RefineView ("Concentrate near samples", Float) = 0
+        [HideInInspector] _LightField ("Cloud transport", 3D) = "" {}
+        [HideInInspector] _FieldReady ("Light volume ready", Float) = 0
         _MieDiameter ("Mean Droplet Diameter (micrometres)", Range(5,50)) = 10
         _ScatteringAlbedo ("Single Scattering Albedo", Range(0,1)) = 1
         _MSContribution ("Multiple Scattering Contribution", Range(0,0.9)) = 0.45
@@ -101,6 +107,8 @@ Shader "Custom/VolumetricFog"
                 float3 positionWS : TEXCOORD0;
             };
 
+            TEXTURE3D(_LightField);
+            SAMPLER(sampler_LightField);
             TEXTURE3D(_CumulusDensityTex);
             SAMPLER(sampler_CumulusDensityTex);
             TEXTURE3D(_NubisNoiseTex);
@@ -132,6 +140,7 @@ Shader "Custom/VolumetricFog"
                 float _SecondaryAnisotropy;
                 float _PhaseBlend;
                 float _CloudLightingMode;
+                float _CloudSculpt, _FieldReady, _SkyViewBlend, _RefineView;
                 float _MieDiameter;
                 float _ScatteringAlbedo;
                 float _MSContribution;
@@ -220,6 +229,7 @@ Shader "Custom/VolumetricFog"
             #include "CumulusDensity.hlsl"
             #include "NubisCloudDensity.hlsl"
             #include "CloudScattering.hlsl"
+            #define SKY_BLEND_IN_MATERIAL
             #include "AerialPerspective.hlsl"
 
             float SampleDensity(float3 positionOS, float3 windOffset, bool sampleDetail)
@@ -390,14 +400,18 @@ Shader "Custom/VolumetricFog"
 
                 int maxSamples = (int)clamp(_ViewSteps,16.0,256.0);
                 int sampleCount = (int)clamp(ceil((exit - entry) / max(_StepSize, 0.001)), 1.0, (float)maxSamples);
-                float stepLength = (exit - entry) / sampleCount;
+                float uniformStep = (exit - entry) / sampleCount;
                 Light mainLight = GetMainLight();
                 float3 lightDirOS = TransformWorldToObjectDir(mainLight.direction, false);
                 float cosTheta = clamp(dot(rayDir, mainLight.direction), -1.0, 1.0);
                 float phase = RelativeHenyeyGreenstein(cosTheta, _Anisotropy);
                 phase = lerp(phase, RelativeHenyeyGreenstein(cosTheta, _SecondaryAnisotropy), _PhaseBlend);
                 bool mieLighting = _CloudLightingMode > 0.5;
-                bool multiScattering = _CloudLightingMode > 1.5;
+                bool fieldMode = _CloudLightingMode > 3.5 && _CloudLightingMode < 4.5;
+                bool useField = fieldMode && _FieldReady > 0.5 && _NubisShape > 0.5;
+                bool powder = _CloudLightingMode > 2.5 && _CloudLightingMode < 3.5;
+                bool multiScattering = (_CloudLightingMode > 1.5 && _CloudLightingMode < 2.5)
+                    || (fieldMode && !useField);
                 float4 octavePhase = 0;
                 float4 extinctionScale = 1;
                 float4 scatteringRatio = 1;
@@ -436,10 +450,15 @@ Shader "Custom/VolumetricFog"
                 float cloudDistanceWeight = 0.0;
 
                 float jitter = _CumulusMode > .5 ? frac(52.9829189*frac(dot(input.positionHCS.xy,float2(.06711056,.00583715)))) : .5;
+                // Remap interval boundaries with f(t)=t*(1-k+k*t). Its exact differences
+                // sum to the original path length, including the depth-clipped final segment.
+                float k = _RefineView>0.5 ? 0.65 : 0;
+                if (k>0) jitter=lerp(0.5,jitter,0.45);
                 [loop]
                 for (int i = 0; i < sampleCount; i++)
                 {
-                    float distanceAlongRay = entry + (i + jitter) * stepLength;
+                    float stepLength = uniformStep*(1.0-k+k*(2*i+1)/sampleCount);
+                    float distanceAlongRay = entry + uniformStep*i*(1.0-k+k*i/sampleCount) + jitter*stepLength;
                     float3 sampleOS = originOS + directionOS * distanceAlongRay;
                     float density = SampleDensity(sampleOS, windOffset, true);
                     if (density <= 0.0)
@@ -450,7 +469,21 @@ Shader "Custom/VolumetricFog"
                     // A broader, less attenuated lobe approximates light scattered into the cloud interior.
                     float fill = _CloudBounce * max(0.0, sqrt(sunTransmittance) - sunTransmittance);
                     // Explicit scattering octaves replace the old ad-hoc bounce term.
-                    if (multiScattering) fill = 0;
+                    if (_CloudLightingMode > 1.5) fill = 0;
+                    if (powder)
+                    {
+                        // Artist comparison: a density-dependent powder response, strongest away from the sun.
+                        float powderTerm = 2.0*(1.0-exp(-2.0*sunDepth*_LightExtinction));
+                        sunTransmittance *= lerp(1.0,powderTerm,saturate(0.5-0.5*cosTheta));
+                    }
+                    if (useField)
+                    {
+                        float3 advectedOS = sampleOS - TransformWorldToObjectDir(
+                            sin(windOffset+_CloudWindPhase.xyz)*8.0,false);
+                        float4 field = SAMPLE_TEXTURE3D_LOD(_LightField,sampler_LightField,advectedOS+0.5,0);
+                        // G is the broad, indirect incoming source. Its albedo is applied at this collision below.
+                        fill = max(field.g,0.0);
+                    }
                     float lighting = phase * sunTransmittance + fill;
                     float sceneShadow = 1.0;
                     if (_SceneShadows > 0.5)

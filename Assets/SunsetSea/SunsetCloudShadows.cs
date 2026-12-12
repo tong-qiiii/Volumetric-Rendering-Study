@@ -30,6 +30,7 @@ public sealed class SunsetCloudShadows : MonoBehaviour
         if(!active)return;
         Shader.SetGlobalTexture("_NubisNoiseTex",material.GetTexture("_NubisNoiseTex"));
         Shader.SetGlobalMatrix("_CloudShadowWorldToLocal",lighting.clouds.transform.worldToLocalMatrix);
+        Shader.SetGlobalFloat("_CloudShadowSculpt",material.GetFloat("_CloudSculpt"));
         Shader.SetGlobalFloat("_CloudShadowDensity",material.GetFloat("_Density"));
         Shader.SetGlobalFloat("_CloudShadowCoverage",material.GetFloat("_Coverage"));
         Shader.SetGlobalFloat("_CloudShadowSteps",samples);

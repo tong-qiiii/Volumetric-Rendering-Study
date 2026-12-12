@@ -2,6 +2,8 @@ Shader "Hidden/CloudStudy/AerialPerspectiveComposite"
 {
     Properties
     {
+        [HideInInspector] _SkyViewTex ("Sky view", 2D) = "black" {}
+        [HideInInspector] _SkyViewBlend ("Sky mix", Float) = 0
         [HideInInspector] _AerialHorizon ("Horizon", Color) = (0.72,0.38,0.22,1)
         [HideInInspector] _AerialZenith ("Zenith", Color) = (0.16,0.18,0.38,1)
         [HideInInspector] _AerialSunColor ("Sun", Color) = (2.5,1.3,0.55,1)
