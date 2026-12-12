@@ -37,6 +37,8 @@ Shader "Custom/VolumetricFog"
         [HideInInspector] _SunVisibility ("Direct light in air", 3D) = "" {}
         [HideInInspector] _BeamAxis ("Light space", Vector) = (0,1,0,1)
         [HideInInspector] _BeamReady ("Visibility ready", Float) = 0
+        [HideInInspector] _RidgeReady ("Ridge field ready", Float) = 0
+        [HideInInspector] _RidgeLight ("Ridge solar visibility", 3D) = "" {}
         [HideInInspector] _LightField ("Cloud transport", 3D) = "" {}
         [HideInInspector] _FieldReady ("Light volume ready", Float) = 0
         _MieDiameter ("Mean Droplet Diameter (micrometres)", Range(5,50)) = 10
@@ -112,6 +114,7 @@ Shader "Custom/VolumetricFog"
             };
 
             TEXTURE3D(_SunVisibility);
+            TEXTURE3D(_RidgeLight);
             SAMPLER(sampler_SunVisibility);
             TEXTURE3D(_LightField);
             SAMPLER(sampler_LightField);
@@ -149,6 +152,8 @@ Shader "Custom/VolumetricFog"
                 float _CloudSculpt, _FieldReady, _SkyViewBlend, _RefineView;
                 float4 _BeamAxis;
                 float _BeamStrength, _BeamReady;
+                float _RidgeReady;
+                float4x4 _WorldToRidge;
                 float _MieDiameter;
                 float _ScatteringAlbedo;
                 float _MSContribution;
@@ -478,6 +483,9 @@ Shader "Custom/VolumetricFog"
                 }
                 bool shafts = useField && _BeamReady>0.5 && _BeamStrength>0.0 && mainLight.direction.y>0;
                 float3 beamOrigin = originWS - sin(windOffset+_CloudWindPhase.xyz)*8.0;
+                // Mountains stay in world space while clouds move in the wind.
+                float3 ridgeOrigin=mul(_WorldToRidge,float4(originWS,1)).xyz;
+                float3 ridgeDirection=mul((float3x3)_WorldToRidge,rayDir);
                 float beamEnergy=0;
                 float boundary = 0.0;
                 [loop]
@@ -507,6 +515,18 @@ Shader "Custom/VolumetricFog"
                         sum += d;
                         moment += d*t;
                     }
+                    // Use the same receiver for direct sunlight in clouds and air.
+                    float ridgeLight=1;
+                    if(useField && _RidgeReady>.5 && (shafts || sum>0))
+                    {
+                        float3 uvw=ridgeOrigin+ridgeDirection*(start+.5*stepLength);
+                        float edge=.5-max(max(abs(uvw.x-.5),abs(uvw.y-.5)),abs(uvw.z-.5));
+                        if(edge>0)
+                        {
+                            float light=SAMPLE_TEXTURE3D_LOD(_RidgeLight,sampler_LinearClamp,uvw,0).r;
+                            ridgeLight=lerp(1,light,smoothstep(0,.035,edge));
+                        }
+                    }
                     // Clear air contributes even when cloud density is zero.
                     // The same depth-clipped cell and front-to-back attenuation
                     // keep rays behind opaque terrain and dense cloud out of view.
@@ -524,7 +544,7 @@ Shader "Custom/VolumetricFog"
                         {
                             float lit=SAMPLE_TEXTURE3D_LOD(_SunVisibility,sampler_SunVisibility,uvw,0).r;
                             float haze=exp(-max(p.y-24.0,0.0)*.035-dist*.006);
-                            beamEnergy+=fade*transmittance*exp(-.5*sum/parts*stepLength)*lit*haze*stepLength;
+                            beamEnergy+=fade*transmittance*exp(-.5*sum/parts*stepLength)*lit*haze*stepLength*ridgeLight;
                         }
                     }
                     if (sum<=0) continue;
@@ -552,7 +572,7 @@ Shader "Custom/VolumetricFog"
                         // G is the broad, indirect incoming source. Its albedo is applied at this collision below.
                         fill = max(field.g,0.0);
                     }
-                    float lighting = phase * sunTransmittance + fill;
+                    float lighting = phase * sunTransmittance * ridgeLight + fill;
                     float sceneShadow = 1.0;
                     if (_SceneShadows > 0.5)
                     {

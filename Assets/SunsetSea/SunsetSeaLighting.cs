@@ -13,10 +13,13 @@ public sealed class SunsetSeaLighting : MonoBehaviour
     float shaftStrength=1;
     static readonly string[] modes={"Double HG","HG-Draine + bounce","Octaves","Beer-Powder","3D transport","Single HG-Draine"};
     public readonly CloudLightVolume transport = new CloudLightVolume();
+    public readonly RidgeShadowVolume ridgeField = new RidgeShadowVolume();
+    [System.NonSerialized] public bool ridgeShadows=true;
     [System.NonSerialized] public bool skyLookup=true;
     public void RefreshTransport()
     {
         transport.Bind(clouds,sun);
+        ridgeField.Bind(clouds.sharedMaterial,gameObject.scene,sun,ridgeShadows);
         transport.BindSky(sky,clouds.sharedMaterial,sun,skyLookup);
     }
     void LateUpdate() => RefreshTransport();
@@ -26,10 +29,12 @@ public sealed class SunsetSeaLighting : MonoBehaviour
         {
             clouds.sharedMaterial.SetFloat("_FieldReady",0);
             clouds.sharedMaterial.SetFloat("_BeamReady",0);
+            clouds.sharedMaterial.SetFloat("_RidgeReady",0);
             clouds.sharedMaterial.SetFloat("_SkyViewBlend",0);
             if(skyInstance)skyInstance.SetFloat("_SkyViewBlend",0);
         }
         transport.Dispose();
+        ridgeField.Dispose();
     }
     public void SetPhase(int index)
     {
@@ -87,6 +92,7 @@ public sealed class SunsetSeaLighting : MonoBehaviour
             var mat=clouds.sharedMaterial;
             mat.SetFloat("_RefineView",mat.GetFloat("_RefineView")>1.5f?1:2);
         }
+        if(keys.f9Key.wasPressedThisFrame)ridgeShadows=!ridgeShadows;
         if(keys.f8Key.wasPressedThisFrame)
         {
             var mat=clouds.sharedMaterial;
@@ -115,7 +121,9 @@ public sealed class SunsetSeaLighting : MonoBehaviour
         string shafts=mat.GetFloat("_BeamStrength")<=0 ? "OFF" :
             mat.GetFloat("_BeamReady")>.5f ? "ON" :
             sun.intensity<=0 ? "No sunlight" : mode!=4 ? "Select 3D transport" : "Unavailable";
-        GUI.Label(new Rect(16,95,600,26),"F8 Sun shafts: "+shafts);
+        string ridge=!ridgeShadows ? "OFF" : mat.GetFloat("_RidgeReady")>.5f ? "ON" :
+            sun.intensity<=0 ? "No sunlight" : mode!=4 ? "Select 3D transport" : "Unavailable";
+        GUI.Label(new Rect(16,95,750,26),"F8 Sun shafts: "+shafts+"    F9 Ridge shadows in air: "+ridge);
         GUI.Label(new Rect(16,45,750,26),"1 Before sunset    2 Sunset    3 After sunset"+
             (shadows ? "    F3 Cloud shadows "+(shadows.shadowsEnabled ? "ON" : "OFF") : ""));
     }

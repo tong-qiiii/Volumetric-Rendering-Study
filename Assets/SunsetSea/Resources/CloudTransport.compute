@@ -1,6 +1,7 @@
 #pragma kernel Seed
 #pragma kernel BeamVisibility
 #pragma kernel BeamContrast
+#pragma kernel RidgeVisibility
 #pragma kernel Illuminate
 #pragma kernel Gather
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
@@ -126,4 +127,25 @@ void BeamContrast(uint3 id : SV_DispatchThreadID)
     }
     float isolation=smoothstep(.24,.89,1-mean*.125);
     _Visibility[id]=lit*lit*isolation*isolation;
+}
+
+Texture2D<float> _RidgeDepth;
+RWTexture3D<unorm float> _RidgeOutput;
+// Each depth texel is half a metre across. Compare the receiver to the
+// sun-facing ridge BEFORE filtering. This keeps the lit side of the mountain lit.
+[numthreads(8,8,4)]
+void RidgeVisibility(uint3 id:SV_DispatchThreadID)
+{
+    uint width,height,depth;
+    _RidgeOutput.GetDimensions(width,height,depth);
+    float receiver=(id.z+.5)/depth;
+    float visibility=0;
+    [unroll] for(int y=-1;y<=2;y++)
+    [unroll] for(int x=-1;x<=2;x++)
+    {
+        int2 pixel=clamp(int2(id.xy)*2+int2(x,y),0,int2(width,height)*2-1);
+        float gap=(_RidgeDepth[pixel]-receiver)*depth*2;
+        visibility+=1-smoothstep(.12,1.3,gap);
+    }
+    _RidgeOutput[id]=visibility/16;
 }

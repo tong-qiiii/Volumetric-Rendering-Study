@@ -4,7 +4,9 @@ A computer graphics course project for real-time volumetric clouds in Unity 6000
 
 ## Current cloud showcase · 云海落日
 
-Open **Assets/Scenes/SunsetSea.unity** and enter Play. The current default combines detailed cloud banks, the existing HG–Draine phase fit, a precomputed volume for indirect solar light, a sky-view LUT, and cloud-filtered sun shafts. Use **1 / 2 / 3** for time of day, **F3** for terrain cloud shadows, **F4** for scattering models, **F5** for cloud morphology, **F6** for sky radiance, **F7** for the integration method and **F8** for sun shafts. Use **2** with **3D transport** for the sunset comparison. Integrated mode uses up to twice the base interval count. Without compute support the renderer falls back to scattering octaves and the authored sky.
+Open **Assets/Scenes/SunsetSea.unity** and enter Play. The current default combines detailed cloud banks, the existing HG–Draine phase fit, a precomputed volume for indirect solar light, a sky-view LUT, cloud-filtered sun shafts and ridge shadows in the air. Use **1 / 2 / 3** for time of day, **F3** for terrain cloud shadows, **F4** for scattering models, **F5** for cloud morphology, **F6** for sky radiance, **F7** for the integration method, **F8** for sun shafts and **F9** for ridge shadows in air and clouds. Use **2** with **3D transport** for the sunset comparison. Integrated mode uses up to twice the base interval count. Without compute support the renderer falls back to scattering octaves and the authored sky.
+
+[山体投影同机位对比](Docs/RidgeShadows/sunset.png) · [山影局部放大](Docs/RidgeShadows/detail.png) · [山体投影原理与验证](Docs/RidgeShadows/README.md)
 
 [丁达尔效应同机位对比](Docs/SunShafts/sunset.png) · [低机位对比](Docs/SunShafts/lower.png) · [光柱原理与验证](Docs/SunShafts/README.md) · [云形对比](Docs/CloudDetail/overlook.png) · [采样局部放大](Docs/CloudDetail/sampling.png) · [云边与采样实验](Docs/CloudDetail/README.md) · [早期云形实验](Docs/CloudBanks/README.md) · [光照报告 PDF](Docs/CloudTransport/CloudTransport.pdf) · [光照原理、数据与复现](Docs/CloudTransport/Process.md)
 

@@ -8,7 +8,67 @@ using UnityEngine.Rendering;
 
 public static class CloudTransportStudy
 {
-    enum Study { Transport, Banks, Detail, Shafts }
+    enum Study { Transport, Banks, Detail, Shafts, Ridges }
+
+    [MenuItem("Cloud Study/Capture Ridge Shadows")]
+    public static void CaptureRidges() => Capture("Docs/RidgeShadows/",Study.Ridges);
+
+    static void RidgeSequence(Camera camera, SunsetSeaLighting lighting, Material mat,
+        Action<string,int,float> shot, string folder)
+    {
+        mat.SetFloat("_RefineView",2);
+        lighting.skyLookup=true;
+        lighting.SetPhase(1);
+        var t=camera.transform;
+        var position=t.position;
+        var rotation=t.rotation;
+        var field=lighting.ridgeField;
+        void Take(string name,bool on)
+        {
+            lighting.ridgeShadows=on;
+            shot(name,4,3);
+            bool expected=on && lighting.sun.intensity>0;
+            if((mat.GetFloat("_RidgeReady")>.5f)!=expected || (expected && field.Casters!=6))
+                throw new Exception("Unexpected ridge field for "+name+" casters="+field.Casters);
+        }
+        Take("01-before",false);
+        Take("02-after",true);
+        float strength=mat.GetFloat("_BeamStrength");
+        mat.SetFloat("_BeamStrength",0);
+        Take("03-cloud-off",false);
+        Take("04-cloud-on",true);
+        mat.SetFloat("_BeamStrength",strength);
+        t.SetPositionAndRotation(new Vector3(0,55,12),Quaternion.Euler(12,-8,0));
+        Take("05-overlook-off",false);
+        Take("06-overlook-on",true);
+        t.SetPositionAndRotation(new Vector3(26,48,-2),Quaternion.Euler(14,40,0));
+        Take("07-near-off",false);
+        Take("08-near-on",true);
+        t.SetPositionAndRotation(new Vector3(-38,48,100),Quaternion.Euler(12,20,0));
+        Take("09-peak-off",false);
+        Take("10-peak-on",true);
+        t.SetPositionAndRotation(position,rotation);
+        mat.SetVector("_CloudWindPhase",new Vector4(1.2f,0,.6f,0));
+        Take("11-wind-off",false);
+        Take("12-wind-on",true);
+        mat.SetVector("_CloudWindPhase",Vector4.zero);
+        if(field.Builds!=1)throw new Exception("Ridges moved with view or wind");
+        lighting.SetPhase(0);
+        Take("13-day-off",false);
+        Take("14-day-on",true);
+        lighting.SetPhase(2);
+        Take("15-dusk-off",false);
+        Take("16-dusk-on",true);
+        lighting.SetPhase(1);
+        Take("17-return",true);
+        if(field.Builds!=3 || ShaderUtil.ShaderHasError(Resources.Load<Shader>("RidgeDepth")))
+            throw new Exception("Ridge projection failed");
+        File.AppendAllText(folder+"conditions.txt",
+            $"6 ridge meshes. {field.Volume.format} {field.Volume.width}x{field.Volume.height}x{field.Volume.volumeDepth}. Builds {field.Builds}.\n"+
+            $"Sun 4 degrees, shaft strength {strength}. 01/02 saved view, 03/04 shafts disabled.\n"+
+            "05/06 (0,55,12) pitch 12 yaw -8. 07/08 (26,48,-2) pitch 14 yaw 40. 09/10 (-38,48,100) pitch 12 yaw 20.\n"+
+            "11/12 wind phase (1.2,0,0.6). 13/14 sun 20 degrees, 15/16 dusk, 17 sunset again.\n");
+    }
 
     [MenuItem("Cloud Study/Capture Cloud Transport")]
     public static void Run() => Capture("Docs/CloudTransport/",Study.Transport);
@@ -160,7 +220,8 @@ public static class CloudTransportStudy
             RenderSettings.sun=lighting.sun;
             lighting.sky=sky;RenderSettings.skybox=sky;
             mat.SetFloat("_NoiseSpeed",0);
-            if(study!=Study.Shafts)mat.SetFloat("_BeamStrength",0);
+            lighting.ridgeShadows=study==Study.Ridges;
+            if(study!=Study.Shafts && study!=Study.Ridges)mat.SetFloat("_BeamStrength",0);
             mat.SetFloat("_RefineView",0);
             mat.SetVector("_CloudWindPhase",Vector4.zero);
             mat.SetFloat("_ViewSteps",192);
@@ -179,7 +240,8 @@ public static class CloudTransportStudy
             }
             if(study!=Study.Transport)
             {
-                if(study==Study.Shafts) ShaftSequence(camera,lighting,mat,Shot,folder);
+                if(study==Study.Ridges) RidgeSequence(camera,lighting,mat,Shot,folder);
+                else if(study==Study.Shafts) ShaftSequence(camera,lighting,mat,Shot,folder);
                 else if(study==Study.Detail) DetailSequence(camera,lighting,mat,Shot,folder);
                 else
                 {
@@ -297,6 +359,7 @@ public static class CloudTransportStudy
         catch(Exception e){File.WriteAllText(folder+"error.txt",e.ToString());throw;}
         finally
         {
+            lighting.ridgeField.Dispose();
             lighting.transport.Dispose();ShaderUtil.allowAsyncCompilation=async;
             UnityEngine.Object.DestroyImmediate(mat);UnityEngine.Object.DestroyImmediate(sky);
             EditorSceneManager.ClosePreviewScene(scene);RenderSettings.skybox=oldSky;

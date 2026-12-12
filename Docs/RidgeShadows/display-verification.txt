@@ -1,0 +1,17 @@
+01-before: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
+02-after: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
+03-cloud-off: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
+04-cloud-on: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
+05-overlook-off: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
+06-overlook-on: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
+07-near-off: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
+08-near-on: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
+09-peak-off: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
+10-peak-on: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
+11-wind-off: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
+12-wind-on: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
+13-day-off: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
+14-day-on: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
+15-dusk-off: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.07537842
+16-dusk-on: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.07537842
+17-return: HDR float target; tone=ACES; exposure=0 EV; max tone-mapped linear channel=0.9916992
