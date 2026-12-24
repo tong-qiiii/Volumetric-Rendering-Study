@@ -1,0 +1,88 @@
+#pragma kernel Clear
+#pragma kernel Stroke
+#pragma kernel Pick
+#pragma kernel RememberSurface
+
+// Two filterable envelopes, with the integer owner split into two exact
+// half-float digits. This keeps the original eight bytes per voxel.
+RWTexture3D<float4> _Mask;
+float3 _From, _To, _Origin, _Voxel;
+float4x4 _ToBrush;
+float _Strength, _Owner, _EraseOwner, _Addition;
+int3 _Offset;
+
+[numthreads(8,4,8)]
+void Clear(uint3 id:SV_DispatchThreadID) { _Mask[id]=0; }
+
+float3 BrushSpace(float3 v)
+{
+    return mul((float3x3)_ToBrush,v);
+}
+
+// Sweep an ellipsoid over a full segment so low frame rates leave no gaps.
+[numthreads(8,4,8)]
+void Stroke(uint3 id:SV_DispatchThreadID)
+{
+    uint3 cell=id+_Offset;
+    uint w,h,d;
+    _Mask.GetDimensions(w,h,d);
+    if(any(cell>=uint3(w,h,d)))return;
+    float3 p=BrushSpace(_Origin+(cell+.5)*_Voxel-_From);
+    float3 segment=BrushSpace(_To-_From);
+    float t=saturate(dot(p,segment)/max(.000001,dot(segment,segment)));
+    float r=length(p-segment*t);
+    if(r>=1)return;
+    float4 old=_Mask[cell];
+    float owner=old.g+1024*old.a;
+    // Adding to one group must never reassign a neighbouring group's voxels.
+    if(_Addition>.5 && owner!=0 && owner!=_Owner)return;
+    float fill=(1-smoothstep(.12,1,r))*_Strength;
+    if(_Strength<0)
+    {
+        if(_EraseOwner!=0 && owner!=_EraseOwner)return;
+        old.rb=min(old.rb,smoothstep(.62,1,r));
+    }
+    else if(owner==_Owner || fill>=max(old.r,old.b))
+    {
+        if(owner!=_Owner)old=float4(0,(uint)_Owner&1023u,0,(uint)_Owner>>10u);
+        if(_Addition>.5)old.b=max(old.b,fill);
+        else old.r=max(old.r,fill);
+    }
+    _Mask[cell]=max(old.r,old.b)>0 ? old : 0;
+}
+
+// A single ray on middle click. Stop at the first local peak inside the
+// nearest painted stroke instead of selecting the far side of the valley.
+Texture3D<float4> _ReadMask;
+RWTexture3D<float4> _BeforeErase;
+// The next drag sample must hit the original surface, not the deepening cut.
+[numthreads(8,4,8)]
+void RememberSurface(uint3 id:SV_DispatchThreadID)
+{
+    uint w,h,d;
+    _BeforeErase.GetDimensions(w,h,d);
+    if(any(id>=uint3(w,h,d)))return;
+    _BeforeErase[id]=_ReadMask.Load(int4(id+_Offset,0));
+}
+
+RWStructuredBuffer<float> _Distance;
+float3 _RayOrigin, _RayStep;
+float _Limit;
+[numthreads(1,1,1)]
+void Pick(uint3 id:SV_DispatchThreadID)
+{
+    float peak=0, result=-1, owner=0;
+    uint w,h,d;
+    _ReadMask.GetDimensions(w,h,d);
+    [loop] for(float t=1;t<_Limit;t+=1)
+    {
+        float3 p=(_RayOrigin+t*_RayStep-_Origin)/_Voxel;
+        if(any(p<0) || any(p>=float3(w,h,d)))continue;
+        float4 cell=_ReadMask.Load(int4(int3(p),0));
+        float density=max(cell.r,cell.b);
+        if(density>peak && density>.12){peak=density;result=t;owner=cell.g+1024*cell.a;}
+        if(peak>0 && density<peak-.07)break;
+    }
+    _Distance[0]=result;
+    _Distance[1]=owner;
+}

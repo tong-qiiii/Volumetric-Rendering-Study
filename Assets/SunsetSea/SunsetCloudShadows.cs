@@ -15,6 +15,8 @@ public sealed class SunsetCloudShadows : MonoBehaviour
     {
         RenderPipelineManager.beginCameraRendering -= BeforeCamera;
         Shader.SetGlobalFloat("_CloudShadowEnabled",0);
+        Shader.SetGlobalFloat("_CloudShadowCached",0);
+        Shader.SetGlobalTexture("_CloudShadowGrid",null);
         Shader.SetGlobalFloat("_CloudShadowDebug",0);
     }
     void BeforeCamera(ScriptableRenderContext context,Camera camera)
@@ -27,7 +29,12 @@ public sealed class SunsetCloudShadows : MonoBehaviour
         bool active=shadowsEnabled && material && (lighting.clouds.enabled || castWhenCloudHidden)
             && material.GetFloat("_NubisShape")>0.5f;
         Shader.SetGlobalFloat("_CloudShadowEnabled",active ? 1 : 0);
+        var grid=active && !diagnosticVisibility && material.HasProperty("_ShowcaseFast") &&
+            material.GetFloat("_ShowcaseFast")>.5f && material.IsKeywordEnabled("CLOUD_GRID_SHADOWS") &&
+            material.GetFloat("_FieldReady")>.5f ? material.GetTexture("_LightField") : null;
+        Shader.SetGlobalFloat("_CloudShadowCached",grid ? 1 : 0);
         if(!active)return;
+        Shader.SetGlobalTexture("_CloudShadowGrid",grid ? grid : material.GetTexture("_NubisNoiseTex"));
         Shader.SetGlobalTexture("_NubisNoiseTex",material.GetTexture("_NubisNoiseTex"));
         Shader.SetGlobalMatrix("_CloudShadowWorldToLocal",lighting.clouds.transform.worldToLocalMatrix);
         Shader.SetGlobalFloat("_CloudShadowSculpt",material.GetFloat("_CloudSculpt"));

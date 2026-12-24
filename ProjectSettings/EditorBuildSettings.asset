@@ -6,7 +6,23 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Scenes/SampleScene.unity
-    guid: 99c9720ab356a0642a771bea13969a05
+    path: Assets/Scenes/SunsetSea.unity
+    guid: 318054e7eacea6b4bb5436e19b4f9fe5
+  - enabled: 1
+    path: Assets/Scenes/StormFront.unity
+    guid: a97dff2a146340ca80155e8847d61edd
+  - enabled: 1
+    path: Assets/Scenes/GroundSky.unity
+    guid: d5a00058c8a42b840807cbc5cda63fd4
+  - enabled: 1
+    path: Assets/Scenes/OceanSky.unity
+    guid: f0fcabd8ccc30114b95315545eca998a
+  - enabled: 1
+    path: Assets/Scenes/CloudLab.unity
+    guid: aca39e9d5240f7c48939dcf6be3c3cdd
+  - enabled: 1
+    path: Assets/Scenes/CloudWorld.unity
+    guid: c19a638d6bd44e49a55de1883210200c
   m_configObjects:
+    com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

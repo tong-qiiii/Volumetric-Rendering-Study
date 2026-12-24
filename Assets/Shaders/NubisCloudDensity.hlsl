@@ -3,6 +3,6 @@
 #include "NubisCloudDensityWorld.hlsl"
 float NubisCloudDensity(float3 positionOS, float3 windOffset)
 {
-    return NubisCloudDensityWS(TransformObjectToWorld(positionOS), windOffset + _CloudWindPhase.xyz, _Density, _Coverage, _CloudSculpt);
+    return NubisCloudDensityWS(TransformObjectToWorld(positionOS), windOffset + _CloudWindPhase.xyz, _Density, _Coverage, _CloudSculpt, _CloudWindPhase.w);
 }
 #endif

@@ -1,0 +1,65 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Marine clouds
+  m_Shader: {fileID: 4800000, guid: dfb078bef6ddae341959f61be5865e03, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _LightField:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _NubisNoiseTex:
+        m_Texture: {fileID: 11700000, guid: d6cf2ed9bba00fa4082b854632c2ba3d, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SkyViewTex:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _AmbientStrength: 0.22
+    - _BeamReady: 0
+    - _BeamStrength: 0
+    - _CloudLightingMode: 4
+    - _CloudSculpt: 7
+    - _Coverage: 0.57
+    - _Density: 0.061
+    - _FieldReady: 0
+    - _LightExtinction: 1
+    - _LightSteps: 8
+    - _MarinePhase: 0
+    - _MarineTime: 0
+    - _MarineWind: 0.48
+    - _NubisShape: 1
+    - _RefineView: 2
+    - _RidgeReady: 0
+    - _ScatteringAlbedo: 1
+    - _SkyFillStrength: 0.65
+    - _SkySteps: 3
+    - _SkyViewBlend: 0
+    - _ViewSteps: 168
+    - _WaterShadows: 1
+    m_Colors:
+    - _SkyFillColor: {r: 0.54999995, g: 0.65999997, b: 0.9, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

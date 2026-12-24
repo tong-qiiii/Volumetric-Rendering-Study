@@ -114,3 +114,12 @@ InitTestScene*.unity*
 /[Aa]ssets/[Ss]ceneDependencyCache*
 
 UpgradeLog.htm
+
+/output/
+/.chart-data-*/
+/Assets/_Recovery/
+/Assets/_Recovery*
+
+~$*
+
+/Docs/

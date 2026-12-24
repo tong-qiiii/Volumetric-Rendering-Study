@@ -42,7 +42,8 @@ public sealed class RidgeShadowVolume : System.IDisposable
     {
         mat.SetFloat("_RidgeReady",0);
         Vector3 direction=-sun.transform.forward;
-        if(!enabled || direction.y<=0 || direction.y>.99f || sun.intensity<=0 ||
+        if(!enabled || !CloudMethods.UsesField(Mathf.RoundToInt(mat.GetFloat("_CloudLightingMode"))) ||
+            direction.y<=0 || direction.y>.99f || sun.intensity<=0 ||
             mat.GetFloat("_FieldReady")<.5f || !SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.RHalf) ||
             !SystemInfo.SupportsBlendingOnRenderTextureFormat(RenderTextureFormat.RHalf))return;
         if(scene!=target)FindRidges(target);

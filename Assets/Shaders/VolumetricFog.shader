@@ -4,6 +4,7 @@ Shader "Custom/VolumetricFog"
     {
         [HideInInspector] _SkyViewTex ("Sky view", 2D) = "black" {}
         [HideInInspector] _SkyViewBlend ("Sky mix", Float) = 0
+        [HideInInspector] _WeatherStrike ("Lightning position and energy", Vector) = (0,0,0,0)
         _FogColor ("Fog Color", Color) = (0.8, 0.9, 1.0, 1.0)
         _Density ("Density", Range(0, 2)) = 1.0
         _StepSize ("Step Size", Range(0.005, 0.1)) = 0.02
@@ -30,8 +31,9 @@ Shader "Custom/VolumetricFog"
         _Anisotropy ("Scattering Anisotropy", Range(-0.8, 0.8)) = 0.42
         _SecondaryAnisotropy ("Secondary Anisotropy", Range(-0.8, 0.8)) = -0.22
         _PhaseBlend ("Secondary Phase Weight", Range(0, 1)) = 0
-        [Enum(LegacyDoubleHG,0,MiePhase,1,Octaves,2,BeerPowder,3,LightVolume,4,SingleMie,5)] _CloudLightingMode ("Cloud Lighting Model", Float) = 0
-        [Enum(Original,0,Peaked,1,CloudBanks,2,DetailedBanks,3)] _CloudSculpt ("Cloud shape", Float) = 0
+        _HybridStyle("Hybrid indirect light bias", Range(0,1))=0.5
+        [Enum(CloudLightingModel)] _CloudLightingMode ("Cloud Lighting Model", Float) = 0
+        [Enum(CloudSculptModel)] _CloudSculpt ("Cloud shape", Float) = 0
         [Enum(Uniform,0,Near,1,Integrated,2,Midpoint,3)] _RefineView ("Ray integration", Float) = 0
         _BeamStrength ("Sun shaft strength", Range(0,6)) = 0
         [HideInInspector] _SunVisibility ("Direct light in air", 3D) = "" {}
@@ -41,6 +43,10 @@ Shader "Custom/VolumetricFog"
         [HideInInspector] _RidgeLight ("Ridge solar visibility", 3D) = "" {}
         [HideInInspector] _LightField ("Cloud transport", 3D) = "" {}
         [HideInInspector] _FieldReady ("Light volume ready", Float) = 0
+        [HideInInspector] _ShowcaseFast ("Showcase sampling", Float) = 0
+        [HideInInspector] _ActiveReady ("Occupied cells ready", Float) = 0
+        [HideInInspector] _ActiveCells ("Cloud occupancy", 3D) = "white"{}
+        [HideInInspector] _ActiveSize ("Occupied grid dimensions", Vector) = (0,0,0,0)
         _MieDiameter ("Mean Droplet Diameter (micrometres)", Range(5,50)) = 10
         _ScatteringAlbedo ("Single Scattering Albedo", Range(0,1)) = 1
         _MSContribution ("Multiple Scattering Contribution", Range(0,0.9)) = 0.45
@@ -89,8 +95,8 @@ Shader "Custom/VolumetricFog"
             #pragma target 3.5
             #pragma vertex vert
             #pragma fragment frag
-            // Editor comparison only; production materials leave this keyword disabled.
-            #pragma shader_feature_local_fragment _ FOG_VALIDATE_IGNORE_DEPTH
+            // Keep the lab's deliberately incorrect control available in players.
+            #pragma multi_compile_local_fragment _ FOG_VALIDATE_IGNORE_DEPTH CLOUD_GRID_SHADOWS CLOUD_PAINT
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
 
@@ -117,6 +123,7 @@ Shader "Custom/VolumetricFog"
             TEXTURE3D(_RidgeLight);
             SAMPLER(sampler_SunVisibility);
             TEXTURE3D(_LightField);
+            TEXTURE3D(_ActiveCells);
             SAMPLER(sampler_LightField);
             TEXTURE3D(_CumulusDensityTex);
             SAMPLER(sampler_CumulusDensityTex);
@@ -133,6 +140,7 @@ Shader "Custom/VolumetricFog"
                 float _NoiseScale;
                 float _NoiseSpeed;
                 float4 _CloudWindPhase;
+                float4 _WeatherStrike;
                 float _NoiseThreshold;
                 float _Coverage;
                 float _CloudBase;
@@ -148,8 +156,10 @@ Shader "Custom/VolumetricFog"
                 float _Anisotropy;
                 float _SecondaryAnisotropy;
                 float _PhaseBlend;
-                float _CloudLightingMode;
+                float _CloudLightingMode, _HybridStyle;
                 float _CloudSculpt, _FieldReady, _SkyViewBlend, _RefineView;
+                float _ShowcaseFast, _ActiveReady;
+                float4 _ActiveSize;
                 float4 _BeamAxis;
                 float _BeamStrength, _BeamReady;
                 float _RidgeReady;
@@ -239,6 +249,9 @@ Shader "Custom/VolumetricFog"
                 return exit > entry;
             }
 
+            #ifdef CLOUD_PAINT
+            #include "PaintedCloud.hlsl"
+            #endif
             #include "CumulusDensity.hlsl"
             #include "NubisCloudDensity.hlsl"
             #include "CloudScattering.hlsl"
@@ -247,6 +260,9 @@ Shader "Custom/VolumetricFog"
 
             float SampleDensity(float3 positionOS, float3 windOffset, bool sampleDetail)
             {
+                #ifdef CLOUD_PAINT
+                return _Density*PaintedDensity(positionOS+.5,TransformObjectToWorld(positionOS),_CloudWindPhase.w);
+                #else
                 if (_Coverage <= 0.0)
                     return 0.0;
 
@@ -342,6 +358,7 @@ Shader "Custom/VolumetricFog"
                     shape = saturate(shape - _Erosion * detail * edgeWeight);
                 }
                 return _Density * shape;
+                #endif
             }
 
             float RelativeHenyeyGreenstein(float cosTheta, float anisotropy)
@@ -352,31 +369,7 @@ Shader "Custom/VolumetricFog"
                 return (1.0 - g * g) / (denominator * sqrt(denominator));
             }
 
-            float CloudOpticalDepth(float3 positionOS, float3 sampleDirOS, float3 windOffset, int steps)
-            {
-                if (steps == 0)
-                    return 0.0;
-
-                float entry;
-                float exit;
-                if (!IntersectVolume(positionOS, sampleDirOS, entry, exit) || exit <= 0.0)
-                    return 0.0;
-
-                if (_CumulusMode > 0.5) exit=min(exit,100.0);
-                float stepLength = exit / steps;
-                float opticalDepth = 0.0;
-                [loop]
-                for (int i = 0; i < steps; i++)
-                {
-                    float a=exit*pow((float)i/steps,2.0);
-                    float b=exit*pow((float)(i+1)/steps,2.0);
-                    float distance = _CumulusMode > .5 ? (a+b)*.5 : (i+.5)*stepLength;
-                    float weight = _CumulusMode > .5 ? b-a : stepLength;
-                    float3 sampleOS = positionOS + sampleDirOS * distance;
-                    opticalDepth += SampleDensity(sampleOS, windOffset, false) * weight;
-                }
-                return opticalDepth;
-            }
+            #include "CloudRaymarch.hlsl"
 
             half4 frag(Varyings input) : SV_Target
             {
@@ -411,224 +404,7 @@ Shader "Custom/VolumetricFog"
                 if (exit <= entry)
                     return 0;
 
-                // The capture tool can request a dense midpoint reference. Keep
-                // the interactive slider and all ordinary modes capped at 256.
-                int maxSamples = (int)clamp(_ViewSteps,16.0,_RefineView>2.5 ? 768.0 : 256.0);
-                int sampleCount = (int)clamp(ceil((exit - entry) / max(_StepSize, 0.001)), 1.0, (float)maxSamples);
-                float uniformStep = (exit - entry) / sampleCount;
-                Light mainLight = GetMainLight();
-                float3 lightDirOS = TransformWorldToObjectDir(mainLight.direction, false);
-                float cosTheta = clamp(dot(rayDir, mainLight.direction), -1.0, 1.0);
-                float phase = RelativeHenyeyGreenstein(cosTheta, _Anisotropy);
-                phase = lerp(phase, RelativeHenyeyGreenstein(cosTheta, _SecondaryAnisotropy), _PhaseBlend);
-                bool mieLighting = _CloudLightingMode > 0.5;
-                bool fieldMode = _CloudLightingMode > 3.5 && _CloudLightingMode < 4.5;
-                bool useField = fieldMode && _FieldReady > 0.5 && _NubisShape > 0.5;
-                bool powder = _CloudLightingMode > 2.5 && _CloudLightingMode < 3.5;
-                bool multiScattering = (_CloudLightingMode > 1.5 && _CloudLightingMode < 2.5)
-                    || (fieldMode && !useField);
-                float4 octavePhase = 0;
-                float4 extinctionScale = 1;
-                float4 scatteringRatio = 1;
-                if (mieLighting)
-                {
-                    float4 parameters = CloudMieParameters(_MieDiameter);
-                    float angularScale = 1.0;
-                    float e = 1.0;
-                    float s = saturate(_ScatteringAlbedo);
-                    // Frostbite / Wrenninge-style octaves: sigma_s*a^n, sigma_t*b^n.
-                    // a<=b keeps every effective octave's scattering albedo <=1.
-                    float b = clamp(_MSExtinction, 0.1, 0.95);
-                    float a = min(saturate(_MSContribution), b);
-                    [unroll] for (int order=0; order<4; order++)
-                    {
-                        octavePhase[order] = CloudRelativeMie(cosTheta, parameters, angularScale);
-                        extinctionScale[order] = e;
-                        scatteringRatio[order] = s / e;
-                        angularScale *= saturate(_MSPhase);
-                        e *= b;
-                        s *= a * saturate(_ScatteringAlbedo);
-                    }
-                    phase = octavePhase.x;
-                }
-                float3 sunColor = mainLight.color * mainLight.distanceAttenuation;
-                int lightSteps = _LightExtinction > 0.0 ? (int)clamp(_LightSteps, 0.0, 8.0) : 0;
-                float3 skyDirOS = TransformWorldToObjectDir(float3(0.0, 1.0, 0.0), false);
-                float3 skyColor = _SkyFillColor.rgb * _SkyFillStrength;
-                int skySteps = (int)clamp(_SkySteps,1.0,3.0);
-                float3 wind = _WindDirection.xyz / max(1e-4, length(_WindDirection.xyz));
-                float3 windOffset = wind * (_Time.y * _NoiseSpeed);
-                float transmittance = 1.0;
-                float3 multiViewTransmittance = 1.0;
-                float3 accumulatedColor = 0.0;
-                float cloudDistanceSum = 0.0;
-                float cloudDistanceWeight = 0.0;
-
-                float jitter = _CumulusMode > .5 ? frac(52.9829189*frac(dot(input.positionHCS.xy,float2(.06711056,.00583715)))) : .5;
-                // Remap interval boundaries with f(t)=t*(1-k+k*t). Its exact differences
-                // sum to the original path length, including the depth-clipped final segment.
-                float k = _RefineView>0.5 ? 0.65 : 0;
-                if (k>0) jitter=lerp(0.5,jitter,0.45);
-                // Anchor cells to camera distance so adjacent rays cannot move
-                // every sample when they hit different depths. Clip both ends below.
-                bool midpoint = _RefineView>1.5 && _NubisShape>0.5 && _CumulusMode>0.5;
-                bool stableGrid = midpoint && _RefineView<2.5;
-                if (midpoint) jitter=0.5;
-                float growth = 1.0;
-                if (stableGrid)
-                {
-                    sampleCount = maxSamples * 2;
-                    float gridScale = max(2.0*_ProjectionParams.z,exit);
-                    growth = exp2(log2(1.0+gridScale/45.0)/sampleCount);
-                }
-                bool shafts = useField && _BeamReady>0.5 && _BeamStrength>0.0 && mainLight.direction.y>0;
-                float3 beamOrigin = originWS - sin(windOffset+_CloudWindPhase.xyz)*8.0;
-                // Mountains stay in world space while clouds move in the wind.
-                float3 ridgeOrigin=mul(_WorldToRidge,float4(originWS,1)).xyz;
-                float3 ridgeDirection=mul((float3x3)_WorldToRidge,rayDir);
-                float beamEnergy=0;
-                float boundary = 0.0;
-                [loop]
-                for (int i = 0; i < sampleCount; i++)
-                {
-                    float stepLength = uniformStep*(1.0-k+k*(2*i+1)/sampleCount);
-                    float start = entry + uniformStep*i*(1.0-k+k*i/sampleCount);
-                    if (stableGrid)
-                    {
-                        float next = (i+1==sampleCount) ? exit : (boundary+45.0)*growth-45.0;
-                        start = max(boundary,entry);
-                        stepLength = min(next,exit)-start;
-                        boundary = next;
-                        if(start>=exit)break;
-                        if(stepLength<=0)continue;
-                    }
-                    int parts = stableGrid ?
-                        (int)clamp(ceil(stepLength/1.05),1.0,maxSamples<64 ? 2.0 : 4.0) : 1;
-                    // Integrate extinction within the cell first. Reuse its first
-                    // moment to place the more expensive lighting evaluation.
-                    float sum = 0, moment = 0;
-                    [loop] for (int j=0; j<parts; j++)
-                    {
-                        float t = (j+jitter)/parts;
-                        float3 pointOS = originOS+directionOS*(start+t*stepLength);
-                        float d = SampleDensity(pointOS,windOffset,true);
-                        sum += d;
-                        moment += d*t;
-                    }
-                    // Use the same receiver for direct sunlight in clouds and air.
-                    float ridgeLight=1;
-                    if(useField && _RidgeReady>.5 && (shafts || sum>0))
-                    {
-                        float3 uvw=ridgeOrigin+ridgeDirection*(start+.5*stepLength);
-                        float edge=.5-max(max(abs(uvw.x-.5),abs(uvw.y-.5)),abs(uvw.z-.5));
-                        if(edge>0)
-                        {
-                            float light=SAMPLE_TEXTURE3D_LOD(_RidgeLight,sampler_LinearClamp,uvw,0).r;
-                            ridgeLight=lerp(1,light,smoothstep(0,.035,edge));
-                        }
-                    }
-                    // Clear air contributes even when cloud density is zero.
-                    // The same depth-clipped cell and front-to-back attenuation
-                    // keep rays behind opaque terrain and dense cloud out of view.
-                    if (shafts)
-                    {
-                        float dist = start+.5*stepLength;
-                        float3 p = beamOrigin + rayDir*dist;
-                        float s=dot(p.xz,_BeamAxis.xy);
-                        float u=dot(p.xz,float2(_BeamAxis.y,-_BeamAxis.x));
-                        float v=p.y-s*_BeamAxis.z;
-                        float3 uvw=float3((u+144.0)/288.0,(v+32.0)/96.0,(s+32.0)/320.0);
-                        float fade=smoothstep(4.0,32.0,dist)*(1-smoothstep(130.0,220.0,dist))
-                            *smoothstep(0.0,0.06,min(min(uvw.y,1.0-uvw.y),min(uvw.z,.5-abs(uvw.x-.5))));
-                        if(fade>0)
-                        {
-                            float lit=SAMPLE_TEXTURE3D_LOD(_SunVisibility,sampler_SunVisibility,uvw,0).r;
-                            float haze=exp(-max(p.y-24.0,0.0)*.035-dist*.006);
-                            beamEnergy+=fade*transmittance*exp(-.5*sum/parts*stepLength)*lit*haze*stepLength*ridgeLight;
-                        }
-                    }
-                    if (sum<=0) continue;
-                    float density = sum/parts;
-                    float distanceAlongRay = start + (parts>1 ? moment/sum : jitter)*stepLength;
-                    float3 sampleOS = originOS + directionOS * distanceAlongRay;
-
-                    float sunDepth = CloudOpticalDepth(sampleOS, lightDirOS, windOffset, lightSteps);
-                    float sunTransmittance = exp(-sunDepth * _LightExtinction);
-                    // A broader, less attenuated lobe approximates light scattered into the cloud interior.
-                    float fill = _CloudBounce * max(0.0, sqrt(sunTransmittance) - sunTransmittance);
-                    // Explicit scattering octaves replace the old ad-hoc bounce term.
-                    if (_CloudLightingMode > 1.5) fill = 0;
-                    if (powder)
-                    {
-                        // Artist comparison: a density-dependent powder response, strongest away from the sun.
-                        float powderTerm = 2.0*(1.0-exp(-2.0*sunDepth*_LightExtinction));
-                        sunTransmittance *= lerp(1.0,powderTerm,saturate(0.5-0.5*cosTheta));
-                    }
-                    if (useField)
-                    {
-                        float3 advectedOS = sampleOS - TransformWorldToObjectDir(
-                            sin(windOffset+_CloudWindPhase.xyz)*8.0,false);
-                        float4 field = SAMPLE_TEXTURE3D_LOD(_LightField,sampler_LightField,advectedOS+0.5,0);
-                        // G is the broad, indirect incoming source. Its albedo is applied at this collision below.
-                        fill = max(field.g,0.0);
-                    }
-                    float lighting = phase * sunTransmittance * ridgeLight + fill;
-                    float sceneShadow = 1.0;
-                    if (_SceneShadows > 0.5)
-                    {
-                        float3 sampleWS = originWS + rayDir * distanceAlongRay;
-                        float shadow = MainLightRealtimeShadow(TransformWorldToShadowCoord(sampleWS));
-                        shadow = lerp(shadow, 1.0, GetMainLightShadowFade(sampleWS));
-                        sceneShadow = shadow;
-                        lighting *= shadow;
-                    }
-                    float3 ambient = _AmbientStrength;
-                    if (_SkyFillStrength > 0.0)
-                    {
-                        // An upward trace approximates sky occlusion, without integrating the whole hemisphere.
-                        float skyDepth = CloudOpticalDepth(sampleOS, skyDirOS, windOffset, skySteps);
-                        ambient += skyColor * exp(-0.65 * skyDepth);
-                    }
-                    float3 sourceColor = _FogColor.rgb * (ambient + sunColor * lighting);
-                    if (mieLighting) sourceColor *= scatteringRatio.x;
-                    float stepTransmittance = exp(-density * stepLength);
-                    float visibleWeight = transmittance * (1.0 - stepTransmittance);
-                    cloudDistanceSum += visibleWeight * distanceAlongRay;
-                    cloudDistanceWeight += visibleWeight;
-                    accumulatedColor += visibleWeight * sourceColor;
-                    if (multiScattering)
-                    {
-                        // Reuse the measured sun optical depth, but integrate each
-                        // thinner effective medium on BOTH sun and view paths.
-                        [unroll] for (int order=1; order<4; order++)
-                        {
-                            float localT = exp(-density * stepLength * extinctionScale[order]);
-                            float sunT = exp(-sunDepth * _LightExtinction * extinctionScale[order]);
-                            float3 incoming = sunColor * sceneShadow * octavePhase[order] * sunT;
-                            accumulatedColor += _FogColor.rgb * incoming * scatteringRatio[order]
-                                * multiViewTransmittance[order-1] * (1.0-localT);
-                            multiViewTransmittance[order-1] *= localT;
-                        }
-                    }
-                    transmittance *= stepTransmittance;
-                    if (multiScattering ? multiViewTransmittance.z < 0.01 : transmittance < 0.01)
-                        break;
-                }
-
-                float opacity = 1.0-transmittance;
-                if (_AerialMode > 0.5 && cloudDistanceWeight > 1e-6)
-                {
-                    float distance = cloudDistanceSum/cloudDistanceWeight;
-                    accumulatedColor = ApplyAerialPerspective(accumulatedColor,opacity,distance,rayDir,
-                        originWS.y,_AerialDensity,_AerialExtinctionRGB.rgb,_AerialStart,_AerialScaleHeight,
-                        _AerialHorizon.rgb,_AerialZenith.rgb,_AerialSunDirection.xyz,_AerialSunColor.rgb);
-                }
-                if (shafts)
-                {
-                    float aerosol=RelativeHenyeyGreenstein(cosTheta,.72);
-                    accumulatedColor+=beamEnergy*_BeamStrength*.013*aerosol*sunColor;
-                }
-                return half4(accumulatedColor, opacity);
+                return MarchCloud(originOS,directionOS,originWS,rayDir,entry,exit,input.positionHCS.xy,false);
             }
             ENDHLSL
         }

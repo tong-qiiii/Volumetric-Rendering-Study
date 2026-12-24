@@ -1,13 +1,19 @@
 #pragma kernel Seed
+#pragma kernel MarineSeed
+#pragma kernel PaintSeed
+#pragma kernel PaintDetail
 #pragma kernel BeamVisibility
 #pragma kernel BeamContrast
 #pragma kernel RidgeVisibility
 #pragma kernel Illuminate
 #pragma kernel Gather
+#pragma kernel ActiveCells
+#pragma kernel BrushPick
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 TEXTURE3D(_NubisNoiseTex);
 SAMPLER(sampler_NubisNoiseTex);
 #include "../../Shaders/NubisCloudDensityWorld.hlsl"
+#include "../../CloudViews/MarineDensity.hlsl"
 
 // Packed coefficients in a co-moving volume: extinction, cumulative indirect
 // source, most recent scattering order, and direct solar visibility.
@@ -16,14 +22,100 @@ SamplerState sampler_Previous;
 RWTexture3D<float4> _Next;
 float4x4 _VolumeToWorld;
 float3 _InvSize, _ToSunUV, _InvExtent;
-float _Scale, _Amount, _Detail, _Albedo, _SunExtinction;
+float _Scale, _Amount, _Detail, _Albedo, _SunExtinction, _RollPhase;
+int _Marine;
+
+// Pool all 4^3 extinction texels in a brick with eight trilinear taps.
+// Extinction is non-negative, so no occupied texel can cancel another.
+RWTexture3D<float> _ActiveResult;
+[numthreads(4,4,4)]
+void ActiveCells(uint3 id:SV_DispatchThreadID)
+{
+    uint w,h,d;
+    _ActiveResult.GetDimensions(w,h,d);
+    if(any(id>=uint3(w,h,d)))return;
+    float sum=0;
+    [unroll] for(int n=0;n<8;n++)
+    {
+        float3 offset=float3(n&1,(n>>1)&1,n>>2);
+        sum+=_Previous.SampleLevel(sampler_Previous,(id*4+1+offset*2)*_InvSize,0).r;
+    }
+    _ActiveResult[id]=sum>0 ? 1 : 0;
+}
+
+[numthreads(8,4,8)]
+void MarineSeed(uint3 id:SV_DispatchThreadID)
+{
+    float3 p=((id+.5)*_InvSize-.5)*float3(1536,144,1536);
+    p.y+=142;
+    _Next[id]=float4(_Scale*MarineShape(p,_Amount,_Detail),0,0,0);
+}
+
+#include "../../Shaders/PaintedCloud.hlsl"
+#include "../../Shaders/CloudLocalWindow.hlsl"
+
+// One ray for both brushes. A mask includes empty space around native
+// shapes and user graphs, so test the same animated density as the view.
+float3 _PickEye, _PickDirection, _PickMin, _PickInvSize;
+float2 _PickRange;
+float4 _PickFallback;
+RWTexture2D<float4> _PickResult;
+[numthreads(1,1,1)]
+void BrushPick(uint3 id:SV_DispatchThreadID)
+{
+    float depth=0;
+    uint owner=0;
+    _PickResult[uint2(0,0)]=_PickFallback;
+    [loop] for(float t=_PickRange.x; t<_PickRange.y; t+=.75)
+    {
+        float3 p=_PickEye+t*_PickDirection;
+        float3 uv=(p-_PickMin)*_PickInvSize;
+        float2 mask=SAMPLE_TEXTURE3D_LOD(_PaintMask,sampler_PaintMask,uv,0).rb;
+        if(max(mask.x,mask.y)<.001){depth=0;continue;}
+        uint key=PaintedOwnerID(uv);
+        if(key!=owner){depth=0;owner=key;}
+        if(key==0)continue;
+        float fade=CloudLocalWeight(p.xz);
+        float4 data=_PaintOwners.Load(int3(key&255u,key>>8u,0));
+        float sigma=_Scale*fade*fade*PaintedInterior(mask,p,_RollPhase,data);
+        if(sigma<=0){depth=0;continue;}
+        // Reject invisible traces of noise. About 3% extinction is enough
+        // for a thin visible veil to catch the brush before a distant bank.
+        depth+=sigma*min(.75,_PickRange.y-t);
+        if(depth>=.03)
+        {
+            _PickResult[uint2(0,0)]=float4(p,key);
+            break;
+        }
+    }
+}
+
+[numthreads(8,4,8)]
+void PaintSeed(uint3 id:SV_DispatchThreadID)
+{
+    float3 uv=(id+.5)*_InvSize;
+    float3 p=mul(_VolumeToWorld,float4(uv-.5,1)).xyz;
+    _Next[id]=float4(_Scale*PaintedDensity(uv,p,_RollPhase),0,0,0);
+}
+
+// High-resolution extinction for short shadow rays in a compact cloud bank.
+// Never use this filtered volume for view-ray silhouettes or indirect light.
+RWTexture3D<float> _DetailResult;
+float3 _DetailOrigin, _DetailSpan;
+[numthreads(8,4,8)]
+void PaintDetail(uint3 id:SV_DispatchThreadID)
+{
+    float3 pos=_DetailOrigin+(id+.5)*_InvSize*_DetailSpan;
+    float3 p=mul(_VolumeToWorld,float4(pos,1)).xyz;
+    _DetailResult[id]=_Scale*PaintedDensity(pos+.5,p,_RollPhase);
+}
 
 [numthreads(8,4,8)]
 void Seed(uint3 id:SV_DispatchThreadID)
 {
     float3 uv=(id+0.5)*_InvSize;
     float3 world=mul(_VolumeToWorld,float4(uv-0.5,1)).xyz;
-    float density=NubisCloudDensityWS(world,0,_Scale,_Amount,_Detail);
+    float density=NubisCloudDensityWS(world,0,_Scale,_Amount,_Detail,_RollPhase);
     _Next[id]=float4(density,0,0,0);
 }
 
@@ -35,6 +127,7 @@ void Illuminate(uint3 id:SV_DispatchThreadID)
     float3 uv=(id+0.5)*_InvSize;
     float3 limit=lerp(uv,1.0-uv,step(0.0,_ToSunUV))/max(abs(_ToSunUV),1e-8);
     float path=min(limit.x,min(limit.y,limit.z));
+    if(_Marine)path=min(limit.y,600);
     float tau=0;
     [loop] for(int i=0;i<64;i++)
     {
@@ -66,7 +159,7 @@ void BeamVisibility(uint3 id:SV_DispatchThreadID)
         float3 p=float3(xz.x,v+_BeamAxis.z*s,xz.y);
         float sigma=0;
         if(all(abs(mul(_BeamWorldToVolume,float4(p,1)).xyz)<.5) && T>.0001)
-            sigma=NubisCloudDensityWS(p,0,_Scale,_Amount,_Detail);
+            sigma=NubisCloudDensityWS(p,0,_Scale,_Amount,_Detail,_RollPhase);
         float halfT=exp(-sigma*_BeamAxis.w*_SunExtinction);
         _Visibility[uint3(id.xy,i)]=T*halfT;
         T*=halfT*halfT;
@@ -96,7 +189,7 @@ void Gather(uint3 id:SV_DispatchThreadID)
         {
             float start=i*i, end=(i+1)*(i+1);
             float3 q=uv+dir*((start+end)*0.5);
-            if(any(q<0)||any(q>1)) break;
+            if(_Marine ? (q.y<0||q.y>1) : (any(q<0)||any(q>1))) break;
             float4 v=_Previous.SampleLevel(sampler_Previous,q,0);
             float segment=exp(-v.r*(end-start));
             incoming+=T*(1.0-segment)*v.b;

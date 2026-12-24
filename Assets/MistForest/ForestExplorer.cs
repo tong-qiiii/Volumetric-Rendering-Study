@@ -7,6 +7,12 @@ public sealed class ForestExplorer : MonoBehaviour
     public Vector3 spawnPosition = new Vector3(.1f, 1.2f, -7.5f);
     public float respawnHeight = -8;
     public string volumeObjectPrefix = "Forest volume";
+    public float initialPitch;
+    public System.Func<bool> PointerOnControls;
+    public bool LockQuality, LockCamera;
+    public bool Captured => captured;
+    public string QualityName => qualityNames[quality];
+    public float FrameMs => frameSeconds * 1000;
     CharacterController motor;
 
     Vector3 spawn;
@@ -46,6 +52,7 @@ public sealed class ForestExplorer : MonoBehaviour
         motor.height = 1.8f; motor.radius = .29f; motor.center = Vector3.up * .9f;
         motor.stepOffset = .32f; motor.slopeLimit = 48; motor.skinWidth = .035f;
         yaw = transform.eulerAngles.y;
+        pitch = initialPitch;
         foreach(var root in gameObject.scene.GetRootGameObjects())
             if(root.name.StartsWith(volumeObjectPrefix))fogRenderer=root.GetComponent<Renderer>();
         if(fogRenderer){originalFog=fogRenderer.sharedMaterial;runtimeFog=new Material(originalFog);fogRenderer.sharedMaterial=runtimeFog;ApplyQuality();}
@@ -58,6 +65,7 @@ public sealed class ForestExplorer : MonoBehaviour
         runtimeFog.SetFloat("_LightSteps",quality==0?Mathf.Max(6,originalFog.GetFloat("_LightSteps")):quality==1?Mathf.Max(3,originalFog.GetFloat("_LightSteps")):cached?6:2);
         runtimeFog.SetFloat("_SkySteps",quality==0?3:quality==1?Mathf.Max(1,originalFog.GetFloat("_SkySteps")):cached?2:1);
     }
+    public void ReleasePointer() { if(captured)Capture(false); }
     void Capture(bool value)
     {
         captured=value;Cursor.lockState=value?CursorLockMode.Locked:CursorLockMode.None;Cursor.visible=!value;
@@ -67,9 +75,10 @@ public sealed class ForestExplorer : MonoBehaviour
         if (!motor || Keyboard.current == null || Mouse.current == null) return;
         frameSeconds=Mathf.Lerp(frameSeconds,Time.unscaledDeltaTime,.05f);
         var keys=Keyboard.current;var mouse=Mouse.current;
-        if(keys.f2Key.wasPressedThisFrame){quality=(quality+1)%3;ApplyQuality();}
+        if(LockCamera)return;
+        if(!LockQuality && keys.f2Key.wasPressedThisFrame){quality=(quality+1)%3;ApplyQuality();}
         if(keys.escapeKey.wasPressedThisFrame)Capture(false);
-        else if(mouse.leftButton.wasPressedThisFrame && Application.isFocused)Capture(true);
+        else if(mouse.leftButton.wasPressedThisFrame && Application.isFocused && PointerOnControls?.Invoke()!=true)Capture(true);
         Vector2 input=Vector2.zero;
         if(captured)
         {
@@ -77,7 +86,7 @@ public sealed class ForestExplorer : MonoBehaviour
             input=new Vector2((keys.dKey.isPressed?1:0)-(keys.aKey.isPressed?1:0),(keys.wKey.isPressed?1:0)-(keys.sKey.isPressed?1:0));
             input=Vector2.ClampMagnitude(input,1);
             if(keys.rKey.wasPressedThisFrame)
-            {motor.enabled=false;motor.transform.position=spawn;motor.enabled=true;verticalSpeed=0;yaw=0;pitch=0;}
+            {motor.enabled=false;motor.transform.position=spawn;motor.enabled=true;verticalSpeed=0;yaw=0;pitch=initialPitch;}
         }
         Vector3 movement=Quaternion.Euler(0,yaw,0)*new Vector3(input.x,0,input.y);
         if(motor.isGrounded && verticalSpeed<0)verticalSpeed=-2;
@@ -103,6 +112,7 @@ public sealed class ForestExplorer : MonoBehaviour
     }
     void OnGUI()
     {
+        if(PointerOnControls!=null)return;
         GUI.Label(new Rect(16,16,420,25),$"F2 Quality: {qualityNames[quality]}   Frame: {frameSeconds*1000:F1} ms");
         GUI.Box(new Rect(16,Screen.height-54,640,36),captured?
             "WASD  Move     Shift  Run     Space  Jump     Mouse  Look     R  Reset     Esc  Cursor":

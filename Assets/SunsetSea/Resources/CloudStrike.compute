@@ -1,0 +1,104 @@
+#pragma kernel Strike
+#pragma kernel Rain
+#pragma kernel Listen
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+TEXTURE3D(_NubisNoiseTex);
+SAMPLER(sampler_NubisNoiseTex);
+#include "../../Shaders/NubisCloudDensityWorld.hlsl"
+
+float4x4 _ToVolume;
+float3 _Eye, _BottomLeft, _Across, _Up;
+float4 _Wind, _Cloud; // coverage, shape, max distance, extinction
+float2 _Jitter;
+RWStructuredBuffer<float4> _Candidates;
+
+// Identical density for the lightning search and the precipitation field,
+// independent of the selected scattering method and its light cache.
+float WeatherDensity(float3 p)
+{
+    float3 local=mul(_ToVolume,float4(p,1)).xyz;
+    float density=0;
+    [branch] if(all(abs(local)<=.5))
+        density=NubisCloudDensityWS(p,_Wind.xyz,1,_Cloud.x,_Cloud.y,_Wind.w);
+    return density;
+}
+
+// Only dispatched when a strike is due. Probe the visible storm shell.
+[numthreads(8,6,1)]
+void Strike(uint3 id:SV_DispatchThreadID)
+{
+    float2 uv = float2(.12,.07) + (id.xy+_Jitter)*float2(.79/24,.86/18);
+    float3 ray = normalize(_BottomLeft + _Across*uv.x + _Up*uv.y);
+    float4 result = 0;
+    [loop] for(float t=18; t<_Cloud.z; t+=3.5)
+    {
+        float3 p = _Eye + ray*t;
+        float d=WeatherDensity(p);
+        if (d>.16 && _Cloud.w>0)
+        {
+            result = float4(p,d);
+            break;
+        }
+    }
+    _Candidates[id.y*24+id.x] = result;
+}
+
+float4 _RainRect;  // world xz minimum and reciprocal extent
+float2 _Heights;
+float _Resolution;
+RWTexture2D<float4> _RainField;
+
+// Integrate the column upwards. Premultiply the heights so that filtering
+// near an empty texel does not drag cloud base down towards sea level.
+[numthreads(8,8,1)]
+void Rain(uint3 id:SV_DispatchThreadID)
+{
+    float2 xz=_RainRect.xy+(id.xy+.5)/(_Resolution*_RainRect.zw);
+    float dy=(_Heights.y-_Heights.x)/48;
+    float base=_Heights.y, top=_Heights.x, tau=0, water=0;
+    [loop] for(int j=0;j<48;j++)
+    {
+        float y=_Heights.x+(j+.5)*dy;
+        float d=WeatherDensity(float3(xz.x,y,xz.y));
+        if(d<.08)continue;
+        base=min(base,y);
+        top=y;
+        float increment=d*dy*_Cloud.w;
+        tau+=increment;
+        // In the storm, the thin detached part of the high anvil contributes
+        // little precipitation. Favor the moist column below the updraft.
+        float lower=1-smoothstep(64,110,y);
+        water+=increment*lower;
+    }
+    // Delay saturation so thin edges do not rain as hard as the core.
+    float rain=smoothstep(.16,2.55,water);
+    _RainField[id.xy]=float4(rain,base*rain,top*rain,tau);
+}
+
+Texture2D<float4> _RainRead;
+SamplerState sampler_RainRead;
+RWStructuredBuffer<float2> _Sound;
+// Return only two scalars to the CPU. A distant curtain is audible at a
+// lower level even when the listener is standing on a dry patch.
+[numthreads(1,1,1)]
+void Listen(uint3 id:SV_DispatchThreadID)
+{
+    float local=0, distant=0;
+    [loop] for(int ring=0;ring<10;ring++)
+    {
+        float radius=ring*ring*5;
+        float energy=0;
+        [loop] for(int j=0;j<24;j++)
+        {
+            float s,c;
+            sincos(6.2831853*(j+ring*.33)/24,s,c);
+            float2 uv=(_Eye.xz+radius*float2(s,c)-_RainRect.xy)*_RainRect.zw;
+            if(any(uv<0)||any(uv>1))continue;
+            float2 m=_RainRead.SampleLevel(sampler_RainRead,uv,0).rg;
+            energy+=m.r*smoothstep(0,3,m.g/max(m.r,.001)-_Eye.y);
+        }
+        if(ring==0)local=energy/24;
+        else distant=max(distant,sqrt(energy/24)/(1+radius*.008));
+    }
+    _Sound[0]=float2(local,distant);
+}

@@ -358,6 +358,10 @@ public static class MistForestBuilder
         if(!profile.TryGet<Vignette>(out var vignette)){vignette=profile.Add<Vignette>();AssetDatabase.AddObjectToAsset(vignette,profile);}vignette.intensity.Override(.18f);vignette.smoothness.Override(.65f);
         EditorUtility.SetDirty(profile);var volume=Group("Forest colour and lantern bloom").AddComponent<Volume>();volume.isGlobal=true;volume.priority=10;volume.sharedProfile=profile;
     }
+    [MenuItem("Cloud Study/Capture Mist Forest Comparisons", true)]
+    [MenuItem("Cloud Study/Benchmark Forest Sampling", true)]
+    static bool HasForestScene() => File.Exists(ScenePath);
+
     [MenuItem("Cloud Study/Capture Mist Forest Comparisons")]
     public static void CaptureSaved()
     {

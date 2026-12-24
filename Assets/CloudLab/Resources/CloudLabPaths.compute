@@ -1,0 +1,112 @@
+// Offline control for experiment 08. Trace only paths with at least two
+// collisions. The ballistic and once-scattered terms are integrated separately.
+#pragma kernel Trace
+#include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+TEXTURE3D(_NubisNoiseTex);
+SAMPLER(sampler_NubisNoiseTex);
+#include "../../Shaders/NubisCloudDensityWorld.hlsl"
+#include "../../Shaders/CloudScattering.hlsl"
+
+RWTexture2D<float2> _Sum;
+float3 _Origin, _Forward, _U, _V, _Sun, _HalfSize;
+float _Majorant, _Diameter;
+int _Index;
+
+// Per-path PCG stream; deterministic seeds allow paired comparisons.
+float U01(inout uint state)
+{
+    state=state*747796405u+2891336453u;
+    uint value=((state>>((state>>28u)+4u))^state)*277803737u;
+    return (float(((value>>22u)^value)>>9)+.5)/8388608.0;
+}
+
+float FarFace(float3 p,float3 w)
+{
+    float3 t=(_HalfSize-sign(w)*p)/max(abs(w),1e-8);
+    return min(t.x,min(t.y,t.z));
+}
+
+// Majorant = density scale since LabCloud is in [0,1]. Null collisions
+// skip vacuum. Bounding iterations prevents runaway kernels at bad inputs.
+bool Collision(inout float3 p,float3 w,inout uint seed)
+{
+    float limit=FarFace(p,w),s=0;
+    [loop] for(int k=0;k<96;k++)
+    {
+        s-=log(U01(seed))/_Majorant;
+        if(s>=limit) return false;
+        float3 q=p+s*w;
+        if(U01(seed)<LabCloud(q,5)) { p=q; return true; }
+    }
+    return false;
+}
+
+float SunVisibility(float3 p,inout uint seed)
+{
+    float limit=FarFace(p,_Sun),s=0,T=1;
+    [loop] for(int k=0;k<96;k++)
+    {
+        s-=log(U01(seed))/_Majorant;
+        if(s>=limit || T<1e-5) break;
+        T*=1-LabCloud(p+s*_Sun,5);
+    }
+    return T;
+}
+
+// Exact HG inverse CDF; accept/reject the Draine angular factor with
+// the mixture component fixed across retries.
+float3 PhaseDirection(float3 axis,float4 paramsMie,inout uint seed)
+{
+    bool draine=U01(seed)<paramsMie.w;
+    float g=draine ? paramsMie.y : paramsMie.x;
+    float mu=0;
+    [loop] for(int i=0;i<64;i++)
+    {
+        float h=(1-g*g)/(1-g+2*g*U01(seed));
+        mu=clamp((1+g*g-h*h)/(2*g),-1,1);
+        if(!draine || U01(seed)*(1+paramsMie.z)<1+paramsMie.z*mu*mu) break;
+    }
+    float3 u=normalize(cross(abs(axis.y)<.9 ? float3(0,1,0) : float3(1,0,0),axis));
+    float sn,cs;
+    sincos(6.283185307*U01(seed),sn,cs);
+    return normalize(mu*axis+sqrt(saturate(1-mu*mu))*(u*cs+cross(axis,u)*sn));
+}
+
+float Indirect(float3 w,inout uint seed)
+{
+    // Locked lab camera looks down +Z. Start at the near face of the box.
+    float3 p=_Origin+w*((-_HalfSize.z-_Origin.z)/w.z);
+    if(any(abs(p.xy)>=_HalfSize.xy) || !Collision(p,w,seed)) return 0;
+    float4 mie=CloudMieParameters(_Diameter);
+    float result=0, weight=1;
+    [loop] for(int order=2;order<=24;order++)
+    {
+        // Importance mixture: sample the previous phase or the narrow solar
+        // lobe. Account for both proposals in the PDF. Unit scattering albedo.
+        float3 proposal=U01(seed)<.2 ? _Sun : w;
+        float3 v=PhaseDirection(proposal,mie,seed);
+        if(!Collision(p,v,seed)) break;
+        float phase=CloudRelativeMie(clamp(dot(w,v),-1,1),mie,1);
+        float next=CloudRelativeMie(clamp(dot(_Sun,v),-1,1),mie,1);
+        weight*=phase/(.8*phase+.2*next);
+        result+=weight*next*SunVisibility(p,seed);
+        w=v;
+    }
+    return result;
+}
+
+[numthreads(8,8,1)]
+void Trace(uint3 id:SV_DispatchThreadID)
+{
+    uint width,height;
+    _Sum.GetDimensions(width,height);
+    if(id.x>=width || id.y>=height) return;
+    uint seed=(id.x+width*id.y)+uint(_Index)*width*height;
+    float2 uv=(id.xy+.5)/float2(width,height)*2-1;
+    float3 ray=normalize(_Forward+uv.x*_U+uv.y*_V);
+    float sampleValue=Indirect(ray,seed);
+    float2 prev=0;
+    if(_Index>0) prev=_Sum[id.xy];
+    // Independent even and odd batches permit a noise diagnostic.
+    _Sum[id.xy]=prev+((_Index&1)==0 ? float2(sampleValue,0) : float2(0,sampleValue));
+}
